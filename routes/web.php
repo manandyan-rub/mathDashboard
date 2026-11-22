@@ -7,6 +7,7 @@ use App\Http\Controllers\MathLevelController;
 use App\Http\Controllers\MathWorkspaceController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TeacherExerciseStudioController;
+use App\Http\Controllers\TwoFactorController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -33,6 +34,18 @@ Route::middleware('auth')->group(function () {
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::patch('/profile/two-factor', [ProfileController::class, 'updateTwoFactorPreference'])
         ->name('profile.two-factor.update');
+    Route::post('/profile/two-factor/setup', [TwoFactorController::class, 'setup'])
+        ->middleware('throttle:6,1')
+        ->name('profile.two-factor.setup');
+    Route::post('/profile/two-factor/confirm', [TwoFactorController::class, 'confirm'])
+        ->middleware('throttle:6,1')
+        ->name('profile.two-factor.confirm');
+    Route::post('/profile/two-factor/recovery-codes', [TwoFactorController::class, 'regenerateRecoveryCodes'])
+        ->middleware('throttle:6,1')
+        ->name('profile.two-factor.recovery-codes');
+    Route::delete('/profile/two-factor', [TwoFactorController::class, 'destroy'])
+        ->middleware('throttle:6,1')
+        ->name('profile.two-factor.destroy');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
     Route::get('mathematics', [MathematicsControlller::class, 'index'])->name('mathematics.index');
