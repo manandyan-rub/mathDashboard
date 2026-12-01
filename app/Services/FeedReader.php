@@ -138,17 +138,25 @@ class FeedReader
             }
         }
 
+        // Media RSS often lists several sizes: take the widest image.
         $media = $item->children(self::NS_MEDIA);
+        $best = null;
+        $bestWidth = -1;
         foreach ([$media->content, $media->group?->content, $media->thumbnail] as $nodes) {
             foreach ($nodes ?? [] as $node) {
-                $type = (string) $node->attributes()->type;
-                $medium = (string) $node->attributes()->medium;
-                if ($type === '' && $medium === '' || str_starts_with($type, 'image/') || $medium === 'image') {
-                    if ($url = (string) $node->attributes()->url) {
-                        return $url;
-                    }
+                $attrs = $node->attributes();
+                $type = (string) $attrs->type;
+                $medium = (string) $attrs->medium;
+                $url = (string) $attrs->url;
+                $isImage = ($type === '' && $medium === '') || str_starts_with($type, 'image/') || $medium === 'image';
+                if ($isImage && $url !== '' && (int) $attrs->width > $bestWidth) {
+                    $best = $url;
+                    $bestWidth = (int) $attrs->width;
                 }
             }
+        }
+        if ($best) {
+            return $best;
         }
 
         if ($html && preg_match('/<img[^>]+src=["\']([^"\']+)["\']/i', $html, $match)) {

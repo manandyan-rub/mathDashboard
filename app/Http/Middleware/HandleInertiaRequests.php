@@ -38,7 +38,7 @@ class HandleInertiaRequests extends Middleware
             'sidebar' => fn () => $request->user() ? [
                 'pending' => \App\Models\Post::where('status', \App\Enums\PostStatus::Pending)->count(),
                 'failed' => \App\Models\Post::where('status', \App\Enums\PostStatus::Failed)->count(),
-                'accounts' => \App\Models\InstagramAccount::orderBy('name')->get(['id', 'name', 'username', 'active']),
+                'accounts' => \App\Models\InstagramAccount::orderBy('platform')->orderBy('name')->get(['id', 'platform', 'name', 'username', 'active']),
             ] : null,
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),

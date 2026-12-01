@@ -7,15 +7,28 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['name', 'ig_user_id', 'access_token', 'username', 'brand', 'token_expires_at', 'active'])]
-#[Hidden(['access_token'])]
+/**
+ * A social account posts are published to: Instagram or TikTok (`platform`).
+ * The name is historical; for TikTok, `ig_user_id` holds the TikTok open_id.
+ */
+#[Fillable(['platform', 'name', 'ig_user_id', 'access_token', 'refresh_token', 'username', 'brand', 'token_expires_at', 'refresh_expires_at', 'settings', 'active'])]
+#[Hidden(['access_token', 'refresh_token'])]
 class InstagramAccount extends Model
 {
+    public const INSTAGRAM = 'instagram';
+
+    public const TIKTOK = 'tiktok';
+
+    protected $attributes = ['platform' => self::INSTAGRAM];
+
     protected function casts(): array
     {
         return [
             'access_token' => 'encrypted',
+            'refresh_token' => 'encrypted',
             'token_expires_at' => 'datetime',
+            'refresh_expires_at' => 'datetime',
+            'settings' => 'array',
             'active' => 'boolean',
         ];
     }
@@ -23,5 +36,15 @@ class InstagramAccount extends Model
     public function posts(): HasMany
     {
         return $this->hasMany(Post::class);
+    }
+
+    public function isTikTok(): bool
+    {
+        return $this->platform === self::TIKTOK;
+    }
+
+    public function setting(string $key, mixed $default = null): mixed
+    {
+        return data_get($this->settings, $key, $default);
     }
 }

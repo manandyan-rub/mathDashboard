@@ -1,4 +1,5 @@
 <script setup>
+import { confirmDialog } from '@/lib/confirm';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Field from '@/Components/Field.vue';
 import PageHeader from '@/Components/PageHeader.vue';
@@ -42,10 +43,13 @@ function submit() {
     }
 }
 
-function destroy() {
-    if (confirm(`Delete "${props.feed.name}"? Its items, rules and posts in this app are deleted too.`)) {
-        router.delete(route('feeds.destroy', props.feed.id));
-    }
+async function destroy() {
+    const ok = await confirmDialog({
+        title: `Delete ${props.feed.name}?`,
+        message: 'Its items, rules and posts in this app are deleted too. Posts already on Instagram stay there.',
+        confirmLabel: 'Delete feed',
+    });
+    if (ok) router.delete(route('feeds.destroy', props.feed.id));
 }
 
 const checking = ref(false);

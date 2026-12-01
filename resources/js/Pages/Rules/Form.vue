@@ -1,4 +1,5 @@
 <script setup>
+import { confirmDialog } from '@/lib/confirm';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Field from '@/Components/Field.vue';
 import PageHeader from '@/Components/PageHeader.vue';
@@ -13,6 +14,7 @@ const props = defineProps({
     layouts: Array,
     defaultCaption: String,
     placeholders: Array,
+    aiAvailable: Boolean,
 });
 
 const form = useForm({
@@ -21,6 +23,7 @@ const form = useForm({
     instagram_account_id: props.rule?.instagram_account_id ?? props.accounts[0]?.id ?? '',
     layout_id: props.rule?.layout_id ?? props.layouts[0]?.id ?? '',
     auto_publish: props.rule?.auto_publish ?? false,
+    use_ai: props.rule?.use_ai ?? false,
     caption_template: props.rule?.caption_template ?? props.defaultCaption,
     hashtags: props.rule?.hashtags ?? '',
     active: props.rule?.active ?? true,
@@ -46,10 +49,9 @@ function submit() {
     }
 }
 
-function destroy() {
-    if (confirm(`Delete rule "${props.rule.name}"? Existing posts are kept.`)) {
-        router.delete(route('rules.destroy', props.rule.id));
-    }
+async function destroy() {
+    const ok = await confirmDialog({ title: `Delete rule ${props.rule.name}?`, message: 'New items will no longer become posts this way. Existing posts are kept.', confirmLabel: 'Delete rule' });
+    if (ok) router.delete(route('rules.destroy', props.rule.id));
 }
 </script>
 
@@ -74,7 +76,7 @@ function destroy() {
                                 <option v-for="feed in feeds" :key="feed.id" :value="feed.id">{{ feed.name }}</option>
                             </select>
                         </Field>
-                        <Field label="draw it with layout" id="layout_id" :error="form.errors.layout_id">
+                        <Field :label="form.use_ai ? 'fallback layout' : 'draw it with layout'" id="layout_id" :error="form.errors.layout_id">
                             <select id="layout_id" v-model="form.layout_id" class="input">
                                 <option v-for="layout in layouts" :key="layout.id" :value="layout.id">{{ layout.name }}</option>
                             </select>
@@ -82,7 +84,7 @@ function destroy() {
                         <Field label="and post it to" id="instagram_account_id" :error="form.errors.instagram_account_id">
                             <select id="instagram_account_id" v-model="form.instagram_account_id" class="input">
                                 <option v-for="account in accounts" :key="account.id" :value="account.id">
-                                    {{ account.name }}{{ account.username ? ` (@${account.username})` : '' }}
+                                    {{ account.platform === 'tiktok' ? 'TikTok' : 'Instagram' }} · {{ account.name }}{{ account.username ? ` (@${account.username})` : '' }}
                                 </option>
                             </select>
                         </Field>
@@ -112,6 +114,13 @@ function destroy() {
                     </Field>
 
                     <div class="space-y-3 rounded-xl border border-zinc-200/80 bg-zinc-50 p-4">
+                        <Toggle
+                            v-model="form.use_ai"
+                            label="Let AI design each post"
+                            :hint="aiAvailable
+                                ? 'OpenAI reads the article and decides: one image or a carousel of up to 10 slides, which layout each slide uses, the slide texts, and the caption text (used as {summary}) with extra hashtags. The layout above is used if AI fails.'
+                                : 'Needs OPENAI_API_KEY in .env. Until then the layout above is used.'"
+                        />
                         <Toggle
                             v-model="form.auto_publish"
                             label="Publish automatically"

@@ -10,19 +10,23 @@ class CaptionBuilder
 {
     public const PLACEHOLDERS = ['{title}', '{summary}', '{url}', '{feed}', '{hashtags}'];
 
-    public function build(FeedItem $item, Rule $rule): string
+    /**
+     * @param  string|null  $aiText  AI-written caption text; replaces {summary}
+     * @param  list<string>  $aiTags  AI hashtags, added after the rule's own
+     */
+    public function build(FeedItem $item, ?Rule $rule, ?string $aiText = null, array $aiTags = []): string
     {
         $summary = $item->summary ?: ($item->body ? $this->text($item->body) : '');
         if (Str::lower($summary) === Str::lower($item->title)) {
             $summary = '';
         }
 
-        $caption = strtr($rule->caption_template ?: Rule::DEFAULT_CAPTION, [
+        $caption = strtr($rule?->caption_template ?: Rule::DEFAULT_CAPTION, [
             '{title}' => $item->title,
-            '{summary}' => Str::limit($summary, 600),
+            '{summary}' => $aiText !== null ? trim($aiText) : Str::limit($summary, 600),
             '{url}' => $item->url,
             '{feed}' => $item->feed?->name ?? '',
-            '{hashtags}' => $this->hashtags($rule->hashtags),
+            '{hashtags}' => $this->hashtags(trim(($rule?->hashtags ?? '').' '.implode(' ', $aiTags))),
         ]);
 
         // Collapse the gaps left by empty placeholders.

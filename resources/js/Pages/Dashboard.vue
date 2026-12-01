@@ -1,6 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/PageHeader.vue';
+import PlatformIcon from '@/Components/PlatformIcon.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { AlertTriangle, ArrowRight, Check, Clock, Inbox, Instagram, Newspaper, Plus, Rss, Send } from 'lucide-vue-next';
@@ -14,7 +15,7 @@ const props = defineProps({
 });
 
 const setup = computed(() => [
-    { done: props.stats.accounts > 0, label: 'Connect an Instagram account', href: route('accounts.create') },
+    { done: props.stats.accounts > 0, label: 'Connect an Instagram or TikTok account', href: route('accounts.index') },
     { done: props.stats.feeds > 0, label: 'Add an RSS feed', href: route('feeds.create') },
     { done: props.stats.layouts > 0, label: 'Import or design a layout', href: route('layouts.index') },
     { done: props.stats.rules > 0, label: 'Create a rule linking them', href: route('rules.create') },
@@ -51,9 +52,11 @@ function ago(date) {
     return hours < 24 ? `Checked ${hours} h ago` : `Checked ${Math.round(hours / 24)} d ago`;
 }
 
+// TikTok access tokens renew themselves daily; what matters is the refresh token.
 function tokenDays(account) {
-    if (!account.token_expires_at) return null;
-    return Math.round((new Date(account.token_expires_at) - Date.now()) / 86400000);
+    const expires = account.platform === 'tiktok' ? account.refresh_expires_at : account.token_expires_at;
+    if (!expires) return null;
+    return Math.round((new Date(expires) - Date.now()) / 86400000);
 }
 </script>
 
@@ -163,8 +166,11 @@ function tokenDays(account) {
                             class="flex flex-wrap items-center justify-between gap-3 p-4 hover:bg-zinc-50/70"
                         >
                             <span class="flex min-w-0 items-center gap-3">
-                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-200/70 bg-rose-50 text-rose-600">
-                                    <Instagram class="h-4 w-4" />
+                                <span
+                                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border"
+                                    :class="account.platform === 'tiktok' ? 'border-zinc-200 bg-zinc-100 text-zinc-900' : 'border-rose-200/70 bg-rose-50 text-rose-600'"
+                                >
+                                    <PlatformIcon :platform="account.platform" class="h-4 w-4" />
                                 </span>
                                 <span class="min-w-0">
                                     <span class="block truncate text-sm font-bold text-zinc-950">{{ account.username ? '@' + account.username : account.name }}</span>
@@ -177,7 +183,7 @@ function tokenDays(account) {
                                 v-if="tokenDays(account) !== null && tokenDays(account) < 10"
                                 class="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800"
                             >
-                                {{ tokenDays(account) < 0 ? 'Token expired' : `Token expires in ${tokenDays(account)} d` }}
+                                {{ tokenDays(account) < 0 ? 'Login expired' : `Login expires in ${tokenDays(account)} d` }}
                             </span>
                             <StatusBadge v-else :status="account.active ? 'active' : 'off'" />
                         </Link>
@@ -204,8 +210,8 @@ function tokenDays(account) {
                                     <span class="flex items-center gap-1 text-[11px] font-bold text-brand-600">
                                         <Clock class="h-3 w-3" /> {{ post.instagram_account?.name }}
                                     </span>
-                                    <p class="line-clamp-2 text-xs font-medium text-zinc-800">{{ post.feed_item?.title }}</p>
-                                    <p class="truncate text-[11px] text-zinc-500">{{ post.feed_item?.feed?.name }}</p>
+                                    <p class="line-clamp-2 text-xs font-medium text-zinc-800">{{ post.display_title }}</p>
+                                    <p class="truncate text-[11px] text-zinc-500">{{ post.feed_item?.feed?.name ?? (post.media_type === 'video' ? 'Custom video' : 'Custom post') }}</p>
                                 </div>
                             </Link>
                             <p v-if="!pendingPosts.length" class="py-6 text-center text-xs text-zinc-500">Nothing waiting. New posts appear here when feeds publish.</p>

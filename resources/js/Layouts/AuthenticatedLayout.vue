@@ -1,8 +1,11 @@
 <script setup>
 import AppLogo from '@/Components/AppLogo.vue';
+import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import FlashMessages from '@/Components/FlashMessages.vue';
+import PlatformIcon from '@/Components/PlatformIcon.vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import {
+    Clapperboard,
     Instagram,
     LayoutDashboard,
     LayoutTemplate,
@@ -33,12 +36,13 @@ const initials = computed(() =>
 
 const nav = computed(() => [
     { label: 'Overview', route: 'dashboard', match: 'dashboard', icon: LayoutDashboard },
-    { label: 'Post Queue', route: 'posts.index', match: 'posts.*', icon: Send, badge: sidebar.value.pending, alert: sidebar.value.failed },
+    { label: 'Post Queue', route: 'posts.index', match: 'posts.index', icon: Send, badge: sidebar.value.pending, alert: sidebar.value.failed },
+    { label: 'Custom Post', route: 'posts.custom', match: 'posts.custom', icon: Clapperboard },
     { label: 'Feed Items', route: 'items.index', match: 'items.*', icon: Newspaper },
     { label: 'RSS Feeds', route: 'feeds.index', match: 'feeds.*', icon: Rss },
     { label: 'Rules', route: 'rules.index', match: 'rules.*', icon: SlidersHorizontal },
     { label: 'Layouts', route: 'layouts.index', match: 'layouts.*', icon: LayoutTemplate },
-    { label: 'Instagram Accounts', route: 'accounts.index', match: 'accounts.*', icon: Instagram },
+    { label: 'Accounts', route: 'accounts.index', match: 'accounts.*', icon: Instagram },
 ]);
 
 // Close the mobile drawer after navigating.
@@ -80,7 +84,7 @@ watch(() => page.url, () => (sidebarOpen.value = false));
                         <AppLogo />
                         <span>
                             <span class="block font-display text-base font-extrabold leading-none text-zinc-950">{{ $page.props.appName }}</span>
-                            <span class="text-[11px] font-medium text-zinc-500">RSS → Instagram</span>
+                            <span class="text-[11px] font-medium text-zinc-500">RSS → Instagram &amp; TikTok</span>
                         </span>
                     </Link>
                     <button type="button" class="rounded-lg p-1.5 text-zinc-400 hover:text-zinc-900 lg:hidden" aria-label="Close menu" @click="sidebarOpen = false">
@@ -114,7 +118,7 @@ watch(() => page.url, () => (sidebarOpen.value = false));
                 </nav>
 
                 <div class="mt-8 border-t border-zinc-200/80 pt-6">
-                    <p class="eyebrow mb-3 px-2">Instagram Profiles</p>
+                    <p class="eyebrow mb-3 px-2">Profiles</p>
                     <div class="space-y-2 px-2 text-xs">
                         <Link
                             v-for="account in sidebar.accounts"
@@ -122,7 +126,10 @@ watch(() => page.url, () => (sidebarOpen.value = false));
                             :href="route('accounts.edit', account.id)"
                             class="flex items-center justify-between py-1 text-zinc-700 hover:text-zinc-950"
                         >
-                            <span class="truncate font-medium">{{ account.username ? '@' + account.username : account.name }}</span>
+                            <span class="flex min-w-0 items-center gap-2">
+                                <PlatformIcon :platform="account.platform" class="h-3.5 w-3.5 shrink-0" :class="account.platform === 'tiktok' ? 'text-zinc-900' : 'text-rose-600'" />
+                                <span class="truncate font-medium">{{ account.username ? '@' + account.username : account.name }}</span>
+                            </span>
                             <span class="h-2 w-2 shrink-0 rounded-full" :class="account.active ? 'bg-emerald-500' : 'bg-zinc-300'" :title="account.active ? 'Active' : 'Off'" />
                         </Link>
                         <Link v-if="!sidebar.accounts.length" :href="route('accounts.create')" class="block py-1 font-semibold text-brand-600 hover:text-brand-700">
@@ -164,5 +171,6 @@ watch(() => page.url, () => (sidebarOpen.value = false));
         </main>
 
         <FlashMessages />
+        <ConfirmDialog />
     </div>
 </template>

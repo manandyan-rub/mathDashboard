@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CustomPostController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FeedController;
 use App\Http\Controllers\FeedItemController;
@@ -31,6 +32,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/items', [FeedItemController::class, 'index'])->name('items.index');
     Route::post('/items/{item}/posts', [FeedItemController::class, 'createPost'])->name('items.posts.store');
 
+    Route::post('/accounts/tiktok/connect', [InstagramAccountController::class, 'connectTikTok'])->name('accounts.tiktok.connect');
+    Route::get('/accounts/tiktok/callback', [InstagramAccountController::class, 'tiktokCallback'])->name('accounts.tiktok.callback');
     Route::post('/accounts/{account}/verify', [InstagramAccountController::class, 'verify'])->name('accounts.verify');
     Route::post('/accounts/{account}/refresh-token', [InstagramAccountController::class, 'refreshToken'])->name('accounts.refresh-token');
     Route::resource('accounts', InstagramAccountController::class)->except('show');
@@ -42,10 +45,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::resource('rules', RuleController::class)->except('show');
 
+    Route::get('/posts/custom', [CustomPostController::class, 'create'])->name('posts.custom');
+    Route::post('/posts/custom', [CustomPostController::class, 'store'])->name('posts.custom.store');
     Route::get('/posts', [PostController::class, 'index'])->name('posts.index');
     Route::patch('/posts/{post}', [PostController::class, 'update'])->name('posts.update');
     Route::post('/posts/{post}/publish', [PostController::class, 'publish'])->name('posts.publish');
     Route::post('/posts/{post}/regenerate', [PostController::class, 'regenerate'])->name('posts.regenerate');
+    Route::post('/posts/{post}/ai', [PostController::class, 'designWithAi'])->name('posts.ai');
     Route::delete('/posts/{post}', [PostController::class, 'destroy'])->name('posts.destroy');
 });
 

@@ -5,6 +5,9 @@ namespace App\Http\Controllers;
 use App\Enums\PostStatus;
 use App\Models\Layout;
 use App\Models\Post;
+use App\Services\AiPostDesigner;
+use App\Services\FeedImporter;
+use App\Services\InstagramPublisher;
 use App\Services\PostFactory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,6 +15,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 class PostController extends Controller
 {
@@ -20,9 +24,9 @@ class PostController extends Controller
         $status = $request->string('status')->value() ?: 'pending';
 
         $posts = Post::query()
-            ->with(['feedItem:id,feed_id,title,url,summary,body', 'feedItem.feed:id,name', 'instagramAccount:id,name,username', 'layout:id,name'])
+            ->with(['feedItem:id,feed_id,title,url,image_url', 'feedItem.feed:id,name', 'instagramAccount:id,platform,name,username', 'layout:id,name'])
             ->when($status !== 'all', fn ($q) => $q->whereIn('status', $status === 'queued'
-                ? [PostStatus::Queued, PostStatus::Publishing]
+                ? [PostStatus::Preparing, PostStatus::Queued, PostStatus::Publishing]
                 : [PostStatus::tryFrom($status) ?? PostStatus::Pending]))
             ->latest()
             ->paginate(12)
@@ -35,38 +39,65 @@ class PostController extends Controller
             'status' => $status,
             'counts' => [
                 'pending' => (int) ($counts['pending'] ?? 0),
-                'queued' => (int) (($counts['queued'] ?? 0) + ($counts['publishing'] ?? 0)),
+                'queued' => (int) (($counts['preparing'] ?? 0) + ($counts['queued'] ?? 0) + ($counts['publishing'] ?? 0)),
                 'published' => (int) ($counts['published'] ?? 0),
                 'failed' => (int) ($counts['failed'] ?? 0),
                 'all' => (int) $counts->sum(),
             ],
-            'layouts' => Layout::active()->orderBy('name')->get(['id', 'name', 'template'])
-                ->map(fn (Layout $l) => ['id' => $l->id, 'name' => $l->name, 'uses_body' => $l->usesBody()]),
+            'layouts' => Layout::active()->orderBy('name')->get(['id', 'name', 'description', 'template', 'updated_at'])
+                ->map(fn (Layout $l) => [
+                    'id' => $l->id,
+                    'name' => $l->name,
+                    'description' => $l->description,
+                    'uses_body' => $l->usesBody(),
+                    'uses_image' => str_contains($l->template, ':image'),
+                    'thumbnail' => route('layouts.thumbnail', ['layout' => $l->id, 'v' => $l->updated_at?->timestamp]),
+                ]),
+            'aiAvailable' => app(AiPostDesigner::class)->available(),
         ]);
     }
 
+    /** Saves the caption and the slides (text, layout and photo of each), then redraws. */
     public function update(Request $request, Post $post, PostFactory $factory): RedirectResponse
     {
         abort_unless($post->status->isEditable(), 422, 'Only pending or failed posts can be edited.');
 
+        if ($post->isVideo()) {
+            $post->update($request->validate(['caption' => ['required', 'string', 'max:2200']]));
+
+            return back()->with('success', 'Caption saved.');
+        }
+
         $data = $request->validate([
             'caption' => ['required', 'string', 'max:'.config('instagram.caption_max_length')],
-            'slide_title' => ['nullable', 'string', 'max:500'],
-            'slide_body' => ['nullable', 'string', 'max:2000'],
+            'slides' => ['required', 'array', 'min:1', 'max:'.Post::MAX_SLIDES],
+            'slides.*.layout_id' => ['required', Rule::exists('layouts', 'id')],
+            'slides.*.title' => ['required', 'string', 'max:500'],
+            'slides.*.body' => ['nullable', 'string', 'max:2000'],
+            'slides.*.image_url' => ['nullable', 'url', 'max:2048'],
+        ], [
+            'slides.*.title.required' => 'Every slide needs a title.',
         ]);
 
-        $textChanged = ($data['slide_title'] ?? null) !== $post->slide_title || ($data['slide_body'] ?? null) !== $post->slide_body;
-        $post->update($data);
+        $slides = array_map(fn (array $s) => [
+            'layout_id' => (int) $s['layout_id'],
+            'title' => $s['title'],
+            'body' => $s['body'] ?? null,
+            'image_url' => $s['image_url'] ?? null,
+        ], array_values($data['slides']));
 
-        if ($textChanged && ! $factory->renderImage($post)) {
+        $slidesChanged = $slides != ($post->slides ?? []);
+        $post->update(['caption' => $data['caption'], 'slides' => $slides]);
+
+        if ($slidesChanged && ! $factory->renderSlides($post)) {
             return back()->with('error', $post->fresh()->error);
         }
 
-        if ($textChanged && $post->status === PostStatus::Failed) {
+        if ($slidesChanged && $post->status === PostStatus::Failed) {
             $post->update(['status' => PostStatus::Pending]);
         }
 
-        return back()->with('success', $textChanged ? 'Saved and redrawn.' : 'Caption saved.');
+        return back()->with('success', $slidesChanged ? 'Saved and redrawn.' : 'Caption saved.');
     }
 
     public function publish(Post $post, PostFactory $factory): RedirectResponse
@@ -75,7 +106,14 @@ class PostController extends Controller
             return back()->with('error', 'This post is already queued or published.');
         }
 
-        if (! $post->image_path && ! $factory->renderImage($post)) {
+        if ($post->isVideo() && ! $post->video_url) {
+            $post->update(['status' => PostStatus::Preparing, 'error' => null]);
+            \App\Jobs\PrepareVideo::dispatch([$post->id], true);
+
+            return back()->with('success', 'Downloading the video again; it will be posted when ready.');
+        }
+
+        if (! $post->isVideo() && empty($post->images) && ! $post->image_path && ! $factory->renderSlides($post)) {
             return back()->with('error', $post->fresh()->error);
         }
 
@@ -84,14 +122,28 @@ class PostController extends Controller
         return back()->with('success', 'Queued for publishing.');
     }
 
-    public function regenerate(Request $request, Post $post, PostFactory $factory): RedirectResponse
+    /** Redraws all slides, optionally with one layout for every slide. */
+    public function regenerate(Request $request, Post $post, PostFactory $factory, FeedImporter $importer): RedirectResponse
     {
-        abort_unless($post->status->isEditable(), 422, 'Only pending or failed posts can be changed.');
+        abort_unless($post->status->isEditable() && ! $post->isVideo(), 422, 'Only pending or failed image posts can be redrawn.');
 
         $data = $request->validate(['layout_id' => ['nullable', Rule::exists('layouts', 'id')]]);
         $layout = isset($data['layout_id']) ? Layout::find($data['layout_id']) : null;
 
-        if (! $factory->renderImage($post, $layout)) {
+        // Pick up a better photo from the article page, and use it on the
+        // slides that showed the old one.
+        $item = $post->feedItem;
+        $before = $item->image_url;
+        $importer->refreshImage($item);
+        $after = $item->fresh()->image_url;
+        if ($after !== $before && $post->slides) {
+            $post->update(['slides' => array_map(
+                fn (array $slide) => ($slide['image_url'] ?? null) === $before ? [...$slide, 'image_url' => $after] : $slide,
+                $post->slides,
+            )]);
+        }
+
+        if (! $factory->renderImage($post->fresh(), $layout)) {
             return back()->with('error', $post->fresh()->error);
         }
 
@@ -99,22 +151,63 @@ class PostController extends Controller
             $post->update(['status' => PostStatus::Pending]);
         }
 
-        return back()->with('success', 'Image redrawn.');
+        return back()->with('success', $layout ? "Redrawn with {$layout->name}." : 'Image redrawn.');
     }
 
-    public function destroy(Post $post): RedirectResponse
+    /** Lets OpenAI choose single or carousel and write the slides and caption. */
+    public function designWithAi(Post $post, PostFactory $factory): RedirectResponse
     {
-        if (in_array($post->status, [PostStatus::Queued, PostStatus::Publishing], true)) {
-            return back()->with('error', 'Wait until publishing finishes before deleting.');
+        abort_unless($post->status->isEditable() && $post->feed_item_id && ! $post->isVideo(), 422, 'AI design works on pending or failed posts made from feed items.');
+
+        try {
+            $factory->applyAiDesign($post);
+        } catch (Throwable $e) {
+            return back()->with('error', $e->getMessage());
         }
 
-        if ($post->image_path) {
-            Storage::disk(config('instagram.image_disk'))->delete($post->image_path);
+        if (! $factory->renderSlides($post->fresh())) {
+            return back()->with('error', $post->fresh()->error);
+        }
+
+        $post->refresh();
+        if ($post->status === PostStatus::Failed) {
+            $post->update(['status' => PostStatus::Pending]);
+        }
+
+        $count = count($post->images ?? []);
+
+        return back()->with('success', $count > 1 ? "AI made a {$count}-slide carousel." : 'AI made a single-image post.');
+    }
+
+    public function destroy(Request $request, Post $post, InstagramPublisher $publisher): RedirectResponse
+    {
+        if (in_array($post->status, [PostStatus::Preparing, PostStatus::Queued, PostStatus::Publishing], true)) {
+            return back()->with('error', 'Wait until preparing or publishing finishes before deleting.');
+        }
+
+        $fromInstagram = $request->boolean('from_instagram') && $post->status === PostStatus::Published && $post->ig_media_id && ! $post->instagramAccount?->isTikTok();
+
+        if ($fromInstagram) {
+            try {
+                $publisher->deleteMedia($post->instagramAccount, $post->ig_media_id);
+            } catch (Throwable $e) {
+                // Keep the post here, so it can be tried again.
+                return back()->with('error', $e->getMessage());
+            }
+        }
+
+        $video = $post->video_path;
+        if (! $video) {
+            Storage::disk(config('instagram.image_disk'))->delete(array_values(array_filter([...($post->images ?? []), $post->image_path])));
         }
         $post->delete();
+        // Video files (and their cover) are shared; removed once no post needs them.
+        \App\Services\VideoStorage::release($video);
 
-        return back()->with('success', $post->status === PostStatus::Published
-            ? 'Removed from this app. The post is still on Instagram.'
-            : 'Post deleted.');
+        return back()->with('success', match (true) {
+            (bool) $fromInstagram => 'Post deleted here and on Instagram.',
+            $post->status === PostStatus::Published => 'Removed from this app. The post is still on Instagram.',
+            default => 'Post deleted.',
+        });
     }
 }

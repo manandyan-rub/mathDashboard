@@ -39,8 +39,8 @@ class DashboardController extends Controller
             'accounts' => InstagramAccount::withCount([
                 'posts as published_count' => fn ($q) => $q->where('status', PostStatus::Published),
                 'posts as pending_count' => fn ($q) => $q->where('status', PostStatus::Pending),
-            ])->orderBy('name')->get(['id', 'name', 'username', 'active', 'token_expires_at']),
-            'pendingPosts' => Post::with(['feedItem:id,feed_id,title', 'feedItem.feed:id,name', 'instagramAccount:id,name'])
+            ])->orderBy('platform')->orderBy('name')->get(['id', 'platform', 'name', 'username', 'active', 'token_expires_at', 'refresh_expires_at']),
+            'pendingPosts' => Post::with(['feedItem:id,feed_id,title', 'feedItem.feed:id,name', 'instagramAccount:id,platform,name'])
                 ->where('status', PostStatus::Pending)->latest()->limit(4)->get(),
         ]);
     }

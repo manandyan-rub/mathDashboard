@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Feed;
 use App\Models\FeedItem;
 use App\Models\Rule;
+use App\Services\AiPostDesigner;
+use App\Services\FeedImporter;
 use App\Services\PostFactory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,7 +19,7 @@ class FeedItemController extends Controller
     public function index(Request $request): Response
     {
         $items = FeedItem::query()
-            ->with(['feed:id,name', 'posts:id,feed_item_id,instagram_account_id,status', 'posts.instagramAccount:id,name'])
+            ->with(['feed:id,name', 'posts:id,feed_item_id,instagram_account_id,status', 'posts.instagramAccount:id,platform,name'])
             ->when($request->integer('feed'), fn ($q, $id) => $q->where('feed_id', $id))
             ->when($request->string('search')->trim()->value(), fn ($q, $search) => $q->where('title', 'like', "%{$search}%"))
             ->orderByDesc('published_at')
@@ -28,26 +30,52 @@ class FeedItemController extends Controller
         return Inertia::render('Items/Index', [
             'items' => $items,
             'feeds' => Feed::orderBy('name')->get(['id', 'name']),
-            'rules' => Rule::with('instagramAccount:id,name')->get(['id', 'name', 'feed_id', 'instagram_account_id']),
+            'rules' => Rule::with('instagramAccount:id,platform,name,username')->where('active', true)->get(['id', 'name', 'feed_id', 'instagram_account_id', 'use_ai']),
+            'aiAvailable' => app(AiPostDesigner::class)->available(),
             'filters' => ['feed' => $request->integer('feed') ?: null, 'search' => $request->string('search')->value()],
         ]);
     }
 
-    /** Makes a post from an item by hand, using one of the feed's rules. */
-    public function createPost(Request $request, FeedItem $item, PostFactory $factory): RedirectResponse
+    /**
+     * Makes a post from an item by hand, using one of the feed's rules.
+     * With "ai", OpenAI decides single image or carousel and writes the
+     * slides and caption; otherwise the rule's layout is used.
+     */
+    public function createPost(Request $request, FeedItem $item, PostFactory $factory, FeedImporter $importer, AiPostDesigner $designer): RedirectResponse
     {
         $data = $request->validate([
             'rule_id' => ['required', ValidationRule::exists('rules', 'id')->where('feed_id', $item->feed_id)],
+            'ai' => ['boolean'],
         ]);
 
-        $rule = Rule::findOrFail($data['rule_id']);
+        $useAi = $request->boolean('ai');
+        if ($useAi && ! $designer->available()) {
+            return back()->with('error', 'Add OPENAI_API_KEY to .env (and restart the server) to create posts with AI.');
+        }
+
+        $rule = Rule::with('instagramAccount', 'layout')->findOrFail($data['rule_id']);
         // Manual posts always wait for approval, whatever the rule says.
         $rule->auto_publish = false;
+        $rule->use_ai = $useAi;
 
-        $post = $factory->fromRule($item, $rule);
+        $importer->refreshImage($item);
+        $post = $factory->fromRule($item->fresh(), $rule);
 
-        return $post
-            ? to_route('posts.index')->with('success', 'Post created. Review it and publish when ready.')
-            : back()->with('error', 'This item already has a post for that Instagram account.');
+        if (! $post) {
+            return back()->with('error', 'This item already has a post for '.$rule->instagramAccount->name.'.');
+        }
+
+        $post->refresh();
+        $slides = count($post->images ?? []);
+
+        if ($post->error) {
+            return to_route('posts.index', ['status' => $post->status->value])->with('error', $post->error);
+        }
+
+        $what = $useAi
+            ? ($slides > 1 ? "AI made a {$slides}-slide carousel" : 'AI made a single-image post')
+            : 'Post created';
+
+        return to_route('posts.index')->with('success', "{$what}. Review it and publish when ready.");
     }
 }

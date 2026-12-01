@@ -5,6 +5,8 @@ namespace App\Jobs;
 use App\Enums\PostStatus;
 use App\Models\Post;
 use App\Services\InstagramPublisher;
+use App\Services\TikTokPublisher;
+use App\Services\VideoStorage;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
@@ -24,19 +26,20 @@ class PublishPost implements ShouldQueue
 
     public int $maxExceptions = 1;
 
-    public int $timeout = 180;
+    /** Videos can take minutes for Instagram/TikTok to process. */
+    public int $timeout = 900;
 
     public function __construct(public Post $post) {}
 
     /** One publish per account at a time. */
     public function middleware(): array
     {
-        return [(new WithoutOverlapping('instagram-account-'.$this->post->instagram_account_id))->releaseAfter(30)->expireAfter(300)];
+        return [(new WithoutOverlapping('instagram-account-'.$this->post->instagram_account_id))->releaseAfter(30)->expireAfter(960)];
     }
 
-    public function handle(InstagramPublisher $publisher): void
+    public function handle(InstagramPublisher $publisher, TikTokPublisher $tiktok): void
     {
-        $post = $this->post->fresh(['instagramAccount']);
+        $post = $this->post->fresh(['instagramAccount', 'feedItem']);
 
         if (! $post || $post->status !== PostStatus::Queued) {
             return;
@@ -45,7 +48,7 @@ class PublishPost implements ShouldQueue
         $account = $post->instagramAccount;
 
         if (! $account->active) {
-            $post->update(['status' => PostStatus::Failed, 'error' => 'The Instagram account is turned off.']);
+            $post->update(['status' => PostStatus::Failed, 'error' => 'The account is turned off.']);
 
             return;
         }
@@ -63,8 +66,8 @@ class PublishPost implements ShouldQueue
             return;
         }
 
-        if (! $post->image_path) {
-            $post->update(['status' => PostStatus::Failed, 'error' => 'The post has no image.']);
+        if ($post->isVideo() ? ! $post->video_url : (! $post->image_path && empty($post->images))) {
+            $post->update(['status' => PostStatus::Failed, 'error' => $post->isVideo() ? 'The video file is missing. Retry to download it again.' : 'The post has no image.']);
 
             return;
         }
@@ -72,15 +75,30 @@ class PublishPost implements ShouldQueue
         $post->update(['status' => PostStatus::Publishing]);
 
         try {
-            $result = $publisher->publishImage($account, $post->publicImageUrl(), $post->caption);
+            $urls = $post->isVideo() ? [] : $post->publicImageUrls();
+            $result = match (true) {
+                $post->isVideo() && $account->isTikTok() => $tiktok->publishVideo($account, $post->publicVideoUrl(), $post->caption, $post->video_meta['duration'] ?? null),
+                $post->isVideo() => $publisher->publishReel($account, $post->publicVideoUrl(), $post->caption),
+                $account->isTikTok() => $tiktok->publishPhotos(
+                    $account,
+                    $urls,
+                    (string) ($post->slides[0]['title'] ?? $post->display_title),
+                    $post->caption,
+                ),
+                count($urls) > 1 => $publisher->publishCarousel($account, $urls, $post->caption),
+                default => $publisher->publishImage($account, $urls[0], $post->caption),
+            };
 
             $post->update([
                 'status' => PostStatus::Published,
                 'ig_media_id' => $result['id'],
                 'permalink' => $result['permalink'],
                 'published_at' => now(),
-                'error' => null,
+                'error' => $result['note'] ?? null,
             ]);
+
+            // Delete the downloaded video once every account sharing it has it.
+            VideoStorage::release($post->video_path);
         } catch (Throwable $e) {
             $post->update(['status' => PostStatus::Failed, 'error' => $e->getMessage()]);
         }

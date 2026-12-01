@@ -17,7 +17,7 @@ class RuleController extends Controller
     public function index(): Response
     {
         return Inertia::render('Rules/Index', [
-            'rules' => Rule::with(['feed:id,name', 'instagramAccount:id,name,username', 'layout:id,name'])->orderBy('name')->get(),
+            'rules' => Rule::with(['feed:id,name', 'instagramAccount:id,platform,name,username', 'layout:id,name'])->orderBy('name')->get(),
             'ready' => Feed::exists() && InstagramAccount::exists() && Layout::exists(),
         ]);
     }
@@ -57,10 +57,11 @@ class RuleController extends Controller
     {
         return [
             'feeds' => Feed::orderBy('name')->get(['id', 'name']),
-            'accounts' => InstagramAccount::orderBy('name')->get(['id', 'name', 'username']),
+            'accounts' => InstagramAccount::orderBy('platform')->orderBy('name')->get(['id', 'platform', 'name', 'username']),
             'layouts' => Layout::active()->orderBy('name')->get(['id', 'name', 'description']),
             'defaultCaption' => Rule::DEFAULT_CAPTION,
             'placeholders' => CaptionBuilder::PLACEHOLDERS,
+            'aiAvailable' => app(\App\Services\AiPostDesigner::class)->available(),
         ];
     }
 
@@ -72,6 +73,7 @@ class RuleController extends Controller
             'instagram_account_id' => ['required', 'exists:instagram_accounts,id'],
             'layout_id' => ['required', 'exists:layouts,id'],
             'auto_publish' => ['boolean'],
+            'use_ai' => ['boolean'],
             'caption_template' => ['required', 'string', 'max:2200'],
             'hashtags' => ['nullable', 'string', 'max:1024'],
             'active' => ['boolean'],

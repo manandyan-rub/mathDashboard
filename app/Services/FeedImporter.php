@@ -78,24 +78,40 @@ class FeedImporter
         return array_map(fn (FeedEntry $entry) => $this->enrich($feed, $entry), $entries);
     }
 
+    /**
+     * Fills in the full text and the best photo from the article page.
+     *
+     * The page is always opened for the photo: feeds usually carry small
+     * thumbnails (BBC: 240×135), while the page's share image (og:image)
+     * is made for social posts (BBC: 1200 px). An image selector, when set,
+     * wins over both.
+     */
     public function enrich(Feed $feed, FeedEntry $entry): FeedEntry
     {
         $bodyIsShort = mb_strlen(strip_tags((string) $entry->body)) < self::SHORT_BODY;
         $needsBody = $feed->body_selector && $bodyIsShort;
-        $needsImage = ! $entry->imageUrl || $feed->image_selector;
-
-        if (! $needsBody && ! $needsImage) {
-            return $entry;
-        }
 
         $scraped = $this->scraper->scrape($entry->url, $needsBody ? $feed->body_selector : null, $feed->image_selector);
 
         return $entry->with([
             'body' => $scraped['body'] ?? $entry->body,
-            'imageUrl' => $feed->image_selector
-                ? ($scraped['image_url'] ?? $entry->imageUrl)
-                : ($entry->imageUrl ?? $scraped['image_url']),
+            'imageUrl' => ImageUrlUpgrader::upgrade($scraped['image_url'] ?? $entry->imageUrl),
         ]);
+    }
+
+    /**
+     * Re-reads the article page for a better photo for an item that is
+     * already stored (e.g. imported before pages were checked for one).
+     */
+    public function refreshImage(FeedItem $item): void
+    {
+        $feed = $item->feed;
+        $scraped = $this->scraper->scrape($item->url, null, $feed?->image_selector);
+        $best = ImageUrlUpgrader::upgrade($scraped['image_url'] ?? $item->image_url);
+
+        if ($best && $best !== $item->image_url) {
+            $item->update(['image_url' => $best]);
+        }
     }
 
     private function store(Feed $feed, FeedEntry $entry): FeedItem

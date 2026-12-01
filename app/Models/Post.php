@@ -8,16 +8,33 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
 
-#[Fillable(['feed_item_id', 'rule_id', 'instagram_account_id', 'layout_id', 'caption', 'slide_title', 'slide_body', 'image_path', 'status', 'ig_media_id', 'permalink', 'error', 'published_at'])]
+/**
+ * An Instagram post made from a feed item. `slides` holds one entry for a
+ * single-image post or 2–10 for a carousel: {layout_id, title, body, image_url}.
+ * `images` holds the rendered JPEG of each slide, in the same order.
+ */
+#[Fillable(['feed_item_id', 'rule_id', 'instagram_account_id', 'layout_id', 'media_type', 'title', 'source_url', 'video_path', 'video_meta', 'caption', 'slides', 'images', 'ai_designed', 'image_path', 'status', 'ig_media_id', 'permalink', 'error', 'published_at'])]
 class Post extends Model
 {
-    protected $appends = ['image_url'];
+    public const MAX_SLIDES = 10;
+
+    public const IMAGE = 'image';
+
+    public const VIDEO = 'video';
+
+    protected $attributes = ['media_type' => self::IMAGE];
+
+    protected $appends = ['image_url', 'image_urls', 'video_url', 'display_title'];
 
     protected function casts(): array
     {
         return [
             'status' => PostStatus::class,
             'published_at' => 'datetime',
+            'slides' => 'array',
+            'images' => 'array',
+            'ai_designed' => 'boolean',
+            'video_meta' => 'array',
         ];
     }
 
@@ -41,16 +58,79 @@ class Post extends Model
         return $this->belongsTo(Layout::class);
     }
 
-    public function getImageUrlAttribute(): ?string
+    public function isVideo(): bool
     {
-        return $this->image_path
-            ? Storage::disk(config('instagram.image_disk'))->url($this->image_path).'?v='.$this->updated_at?->timestamp
-            : null;
+        return $this->media_type === self::VIDEO;
     }
 
-    /** The URL Instagram downloads the image from — must be reachable from the internet. */
+    /** The video for showing in the app, while the file is still kept. */
+    public function getVideoUrlAttribute(): ?string
+    {
+        if (! $this->video_path || ! Storage::disk(config('instagram.image_disk'))->exists($this->video_path)) {
+            return null;
+        }
+
+        return $this->displayUrl($this->video_path);
+    }
+
+    /** The URL Instagram/TikTok download the video from. */
+    public function publicVideoUrl(): string
+    {
+        return Storage::disk(config('instagram.image_disk'))->url($this->video_path);
+    }
+
+    public function getDisplayTitleAttribute(): string
+    {
+        return $this->feedItem?->title ?? $this->title ?? \Illuminate\Support\Str::limit(strtok((string) $this->caption, "\n"), 120);
+    }
+
+    public function isCarousel(): bool
+    {
+        return count($this->images ?? []) > 1;
+    }
+
+    /** Cover image, for lists. */
+    public function getImageUrlAttribute(): ?string
+    {
+        return $this->image_urls[0] ?? null;
+    }
+
+    /** One URL per slide, for showing in the app. */
+    public function getImageUrlsAttribute(): array
+    {
+        $paths = $this->images ?: array_filter([$this->image_path]);
+
+        return array_values(array_map(fn (string $path) => $this->displayUrl($path), $paths));
+    }
+
+    /** The URLs Instagram downloads the images from — must be reachable from the internet. */
+    public function publicImageUrls(): array
+    {
+        $disk = Storage::disk(config('instagram.image_disk'));
+        $paths = $this->images ?: array_filter([$this->image_path]);
+
+        return array_values(array_map(fn (string $path) => $disk->url($path), $paths));
+    }
+
     public function publicImageUrl(): string
     {
-        return Storage::disk(config('instagram.image_disk'))->url($this->image_path);
+        return $this->publicImageUrls()[0];
+    }
+
+    /**
+     * For the local "public" disk, a relative /storage/... link, so the app
+     * shows images from whatever address it is opened on. (Through a free
+     * ngrok address, browsers get a warning page instead of the image.)
+     */
+    private function displayUrl(string $path): string
+    {
+        $disk = config('instagram.image_disk');
+        $url = Storage::disk($disk)->url($path);
+
+        if (config("filesystems.disks.{$disk}.driver") === 'local') {
+            $url = parse_url($url, PHP_URL_PATH) ?: $url;
+        }
+
+        return $url.'?v='.$this->updated_at?->timestamp;
     }
 }

@@ -1,4 +1,5 @@
 <script setup>
+import { confirmDialog } from '@/lib/confirm';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Field from '@/Components/Field.vue';
 import PageHeader from '@/Components/PageHeader.vue';
@@ -73,10 +74,9 @@ function submit() {
     }
 }
 
-function destroy() {
-    if (confirm(`Delete "${props.layout.name}"?`)) {
-        router.delete(route('layouts.destroy', props.layout.id));
-    }
+async function destroy() {
+    const ok = await confirmDialog({ title: `Delete ${props.layout.name}?`, message: 'Posts already drawn with it keep their image.', confirmLabel: 'Delete layout' });
+    if (ok) router.delete(route('layouts.destroy', props.layout.id));
 }
 
 const textarea = ref(null);

@@ -16,18 +16,21 @@ use Throwable;
 class PostFactory
 {
     /** Slide text limits, so text fits the small 468×585 layouts. */
-    private const SLIDE_TITLE_MAX = 140;
+    public const SLIDE_TITLE_MAX = 140;
 
-    private const SLIDE_BODY_MAX = 220;
+    public const SLIDE_BODY_MAX = 320;
 
     public function __construct(
         private SlideRenderer $renderer,
         private CaptionBuilder $captions,
+        private AiPostDesigner $designer,
     ) {}
 
     /**
      * Creates the post for an item under a rule, unless that account already
-     * has a post for this item. Auto-publish rules queue it immediately.
+     * has a post for this item. With "use AI" the slides and caption come
+     * from OpenAI; otherwise one slide with the rule's layout. Auto-publish
+     * rules queue it immediately.
      */
     public function fromRule(FeedItem $item, Rule $rule): ?Post
     {
@@ -46,10 +49,27 @@ class PostFactory
             'instagram_account_id' => $rule->instagram_account_id,
             'layout_id' => $rule->layout_id,
             'caption' => $this->captions->build($item, $rule),
+            'slides' => $this->defaultSlides($item, $rule->layout),
             'status' => PostStatus::Pending,
         ]);
 
-        if (! $this->renderImage($post)) {
+        $aiError = null;
+        if ($rule->use_ai && $this->designer->available()) {
+            try {
+                $this->applyAiDesign($post);
+            } catch (Throwable $e) {
+                $aiError = 'AI could not design this post ('.$e->getMessage().'), so it uses the rule\'s layout.';
+            }
+        }
+
+        if (! $this->renderSlides($post)) {
+            return $post;
+        }
+
+        if ($aiError) {
+            // Keep it for a person to look at instead of auto-publishing.
+            $post->update(['error' => $aiError]);
+
             return $post;
         }
 
@@ -60,44 +80,100 @@ class PostFactory
         return $post;
     }
 
-    /** Draws (or redraws) the post image. Marks the post failed on error. */
+    /**
+     * @return list<array{layout_id: ?int, title: string, body: ?string, image_url: ?string}>
+     */
+    public function defaultSlides(FeedItem $item, ?Layout $layout): array
+    {
+        return [[
+            'layout_id' => $layout?->id,
+            'title' => Str::limit($item->title, self::SLIDE_TITLE_MAX),
+            'body' => $layout?->usesBody() ? $this->slideBody($item) : null,
+            'image_url' => $item->image_url,
+        ]];
+    }
+
+    /** Asks OpenAI for the slides and caption. Throws when it fails. */
+    public function applyAiDesign(Post $post): void
+    {
+        $post->loadMissing('feedItem.feed', 'rule', 'instagramAccount');
+
+        $design = $this->designer->design($post->feedItem, $post->instagramAccount?->brand ?: $post->feedItem->feed?->name);
+
+        $post->update([
+            'slides' => $design['slides'],
+            'caption' => $this->captions->build($post->feedItem, $post->rule, $design['caption'], $design['hashtags']),
+            'layout_id' => $design['slides'][0]['layout_id'],
+            'ai_designed' => true,
+        ]);
+    }
+
+    /**
+     * Draws every slide (or redraws them all with one layout). Marks the
+     * post failed on error.
+     */
     public function renderImage(Post $post, ?Layout $layout = null): bool
     {
+        if ($layout) {
+            $post->slides = array_map(fn (array $slide) => [...$slide, 'layout_id' => $layout->id], $post->slides ?: $this->defaultSlides($post->feedItem, $layout));
+            $post->save();
+        }
+
+        return $this->renderSlides($post);
+    }
+
+    public function renderSlides(Post $post): bool
+    {
         $post->loadMissing('feedItem.feed', 'layout', 'instagramAccount');
-        $layout ??= $post->layout ?? Layout::query()->active()->first();
+        $item = $post->feedItem;
+        $slides = $post->slides ?: $this->defaultSlides($item, $post->layout);
+        $disk = Storage::disk(config('instagram.image_disk'));
+        $fallback = $post->layout ?? Layout::query()->active()->first();
+        $layouts = Layout::whereIn('id', array_filter(array_column($slides, 'layout_id')))->get()->keyBy('id');
+        $brand = $post->instagramAccount?->brand ?: ($item->feed?->name ?? '');
+
+        $paths = [];
 
         try {
-            if (! $layout) {
-                throw new RuntimeException('No layout available. Add one on the Layouts page.');
+            foreach (array_slice($slides, 0, Post::MAX_SLIDES) as $i => $slide) {
+                $layout = $layouts[$slide['layout_id'] ?? 0] ?? $fallback;
+                if (! $layout) {
+                    throw new RuntimeException('No layout available. Add one on the Layouts page.');
+                }
+
+                $jpeg = $this->renderer->render(
+                    template: $layout->template,
+                    title: (string) ($slide['title'] ?? $item->title),
+                    body: $layout->usesBody() ? ($slide['body'] ?? null) : null,
+                    imageUrl: $slide['image_url'] ?? null,
+                    brand: $brand,
+                    grayscale: $layout->grayscale,
+                );
+
+                $path = 'posts/'.$post->id.'-'.($i + 1).'-'.Str::random(8).'.jpg';
+                $disk->put($path, $jpeg, 'public');
+                $paths[] = $path;
+                $slides[$i]['layout_id'] = $layout->id;
             }
-
-            $item = $post->feedItem;
-
-            $jpeg = $this->renderer->render(
-                template: $layout->template,
-                title: $post->slide_title ?: Str::limit($item->title, self::SLIDE_TITLE_MAX),
-                body: $layout->usesBody() ? ($post->slide_body ?? $this->slideBody($item)) : null,
-                imageUrl: $item->image_url,
-                brand: $post->instagramAccount?->brand ?: ($item->feed?->name ?? ''),
-                grayscale: $layout->grayscale,
-            );
-
-            $disk = Storage::disk(config('instagram.image_disk'));
-            $path = 'posts/'.$post->id.'-'.Str::random(8).'.jpg';
-            $disk->put($path, $jpeg, 'public');
-
-            if ($post->image_path && $post->image_path !== $path) {
-                $disk->delete($post->image_path);
-            }
-
-            $post->update(['image_path' => $path, 'layout_id' => $layout->id, 'error' => null]);
-
-            return true;
         } catch (Throwable $e) {
+            $disk->delete($paths);
             $post->update(['status' => PostStatus::Failed, 'error' => 'Image rendering failed: '.$e->getMessage()]);
 
             return false;
         }
+
+        $old = array_diff(array_filter([...($post->images ?? []), $post->image_path]), $paths);
+        $disk->delete(array_values($old));
+
+        $post->update([
+            'slides' => $slides,
+            'images' => $paths,
+            'image_path' => $paths[0],
+            'layout_id' => $slides[0]['layout_id'],
+            'error' => null,
+        ]);
+
+        return true;
     }
 
     public function slideBody(FeedItem $item): ?string
@@ -108,7 +184,7 @@ class PostFactory
             return null;
         }
 
-        return Str::limit($text, self::SLIDE_BODY_MAX);
+        return Str::limit($text, 220);
     }
 
     public function queue(Post $post): void

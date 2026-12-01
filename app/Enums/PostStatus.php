@@ -7,6 +7,9 @@ enum PostStatus: string
     /** Waiting for a person to approve it. */
     case Pending = 'pending';
 
+    /** Video posts: the video is being downloaded and converted. */
+    case Preparing = 'preparing';
+
     /** Approved; a publish job is queued. */
     case Queued = 'queued';
 
