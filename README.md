@@ -1,45 +1,495 @@
-# RSS to Instagram
+# OmniPulse — RSS to Instagram & TikTok
 
-A standalone Laravel 13 + Vue 3 (Inertia) app that reads RSS/Atom feeds from any website and turns new articles into Instagram posts. It is based on the cmsfly `cmsfly-rss-reader` and `cmsfly-postable` packages, without the CMS.
+**OmniPulse turns news into social posts.** It watches the RSS feeds of any websites you choose, and every new article becomes a branded Instagram or TikTok post: the image (or a whole carousel), the caption and the hashtags are made for you. Posts can go out automatically or wait in a queue for one click of approval.
 
-**How it works:** a **feed** gets a new item → a **rule** draws the image with a **layout** and writes the caption → the post waits for approval (or publishes automatically) → it is published to an **Instagram account** through the Graph API.
+It can also take any video link (YouTube, TikTok, Instagram, X, Vimeo…), download it, make it vertical and post it as an **Instagram Reel** or a **TikTok video**.
 
-## Features
+Built with **Laravel 13**, **Vue 3 + Inertia**, Tailwind CSS, headless **Chrome** (for drawing images), **yt-dlp + ffmpeg** (for videos) and the **OpenAI API** (optional, for AI-designed posts). It is a standalone version of the `cmsfly-rss-reader` and `cmsfly-postable` packages from cmsfly, without the CMS around them; its slide layouts use the same template format.
 
-- **Feeds:** RSS 2.0, RSS 1.0 and Atom. Optional CSS selectors scrape the full article text and main photo from the page; without them the app uses the feed image or the page's `og:image`. Feeds are checked every 10 minutes. The first check only records existing items, so adding a feed doesn't flood Instagram.
-- **Layouts:** HTML slide templates in the cmsfly-postable format (`:title`, `:body`, `:brand`, `src=":image"`, `{{image}}`, `{{no-image}}`, `{{body}}`, `{{overlay}}`, `{{no-overlay}}`). Headless Chrome renders them at 468×585 and saves a 1080×1350 JPEG. The 14 sport layouts from cmsfly-playground are included ("Import sport layouts", or `php artisan db:seed --class=SportLayoutSeeder`). Fonts are bundled (Noto Sans and Noto Sans Armenian, mapped to `Google Sans`).
-- **Rules:** feed → layout → account, with a caption template (`{title}`, `{summary}`, `{url}`, `{feed}`, `{hashtags}`), hashtags, and auto-publish on or off.
-- **Posts:** approve, edit the caption and the text on the image, redraw with another layout, retry failures, and see the Instagram link once published.
-- **Accounts:** test the connection, see token expiry, extend tokens (needs the Facebook app ID and secret).
+---
+
+## Contents
+
+1. [What it does](#what-it-does)
+2. [How it works](#how-it-works)
+3. [A tour of the app](#a-tour-of-the-app)
+4. [Requirements](#requirements)
+5. [Installation](#installation)
+6. [Running it](#running-it)
+7. [Making it reachable from the internet](#making-it-reachable-from-the-internet)
+8. [Connecting Instagram](#connecting-instagram)
+9. [Connecting TikTok](#connecting-tiktok)
+10. [Turning on AI](#turning-on-ai)
+11. [Your first automatic post, step by step](#your-first-automatic-post-step-by-step)
+12. [Layouts: designing the post images](#layouts-designing-the-post-images)
+13. [Custom video posts (Reels and TikTok videos)](#custom-video-posts-reels-and-tiktok-videos)
+14. [Settings reference (`.env`)](#settings-reference-env)
+15. [Commands and background jobs](#commands-and-background-jobs)
+16. [Project structure](#project-structure)
+17. [Limits to know about](#limits-to-know-about)
+18. [Troubleshooting](#troubleshooting)
+19. [Security and responsible use](#security-and-responsible-use)
+
+---
+
+## What it does
+
+| | |
+|---|---|
+| **Reads any feed** | RSS 2.0, RSS 1.0 and Atom. Optional CSS selectors pull the full article text and main photo from the article page when a feed only has a short summary. Feeds are checked every 10 minutes. |
+| **Finds the best photo** | Feeds often carry tiny thumbnails (BBC: 240 px). The app opens the article page and uses its large share image (`og:image`), and upgrades known thumbnail URLs (BBC, WordPress) to the full-size, unbranded version. |
+| **Draws the images** | HTML/CSS slide templates are rendered by headless Chrome into crisp 1080×1350 JPEGs on the server — no browser tab needs to be open. 14 sport layouts are included. Armenian and Latin text render correctly (fonts are bundled). |
+| **Single photo or carousel** | A post is a list of 1–10 slides. Each slide has its own layout, title, text and photo. You can edit, reorder, add and remove slides, and redraw with any layout. |
+| **AI design (optional)** | OpenAI reads the article and decides: one photo or a carousel, which layout fits each slide, what each slide says, and the caption and hashtags — in the article's language. |
+| **Rules** | "New article from *this feed* → draw with *this layout* (or let AI design it) → post to *this account*", with a caption template and hashtags, and automatic publishing or approval first. |
+| **Approval queue** | Every post can be reviewed, edited and published by hand; failed posts show why and can be retried. |
+| **Instagram** | Official Graph API: single photos, carousels and Reels. Token checks and 60-day token extension. Optional delete from Instagram. |
+| **TikTok** | Official Content Posting API: photo posts (single or carousel) and videos. Sign-in with TikTok, automatic token refresh, privacy settings. |
+| **Custom video posts** | Paste a video link → downloaded with yt-dlp → converted with ffmpeg to vertical 1080×1920 → posted as a Reel and/or TikTok video → the file is deleted afterwards. |
+| **Safe by default** | Never posts the same article twice to an account, respects a daily limit per account, encrypts access tokens, and the first check of a new feed never floods your account with old articles. |
+
+---
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[RSS / Atom feed] -->|every 10 min| B[Feed items]
+    B --> C{Rule for this feed?}
+    C -->|layout| D[Slides]
+    C -->|AI on| E[OpenAI designs<br/>single or carousel] --> D
+    D -->|headless Chrome| F[1080×1350 JPEGs]
+    F --> G{Auto-publish?}
+    G -->|no| H[Post Queue<br/>edit · approve]
+    G -->|yes| I[Publish job]
+    H -->|Publish| I
+    I --> J[Instagram<br/>photo · carousel]
+    I --> K[TikTok<br/>photo post]
+
+    V[Video link] -->|yt-dlp + ffmpeg| W[Vertical MP4] --> H2[Post Queue] --> I2[Publish job]
+    I2 --> R[Instagram Reel]
+    I2 --> T[TikTok video]
+    I2 -->|after posting| X[Delete video file]
+```
+
+**Important:** Instagram and TikTok don't receive the files from the app — they **download** each image and video from its URL. So the app must be reachable from the internet over **https** (a real domain, or a tunnel like ngrok while developing). See [Making it reachable from the internet](#making-it-reachable-from-the-internet).
+
+---
+
+## A tour of the app
+
+After signing in you get a sidebar with these pages:
+
+- **Overview** — numbers that matter: posts waiting for approval, published in the last 30 days, new articles in the last 24 hours, failed posts. Your feeds (items, new today, active rules, last check or error), your accounts (with a warning when a login is about to expire), and the posts waiting for approval.
+- **Post Queue** — every post as a card that shows the image exactly as it will be posted. Carousels have arrows and dots; videos play right on the card. Filters: *Needs approval · Queued · Published · Failed · All*. Per post:
+  - **Publish** / **Retry**
+  - **Edit** — slide editor: per slide the layout (pick from previews), title, second text and photo; add, reorder or remove slides (up to 10); edit the caption. For videos, the caption only.
+  - **Layout · change** — redraw every slide with another layout.
+  - **Ask AI** — let OpenAI redesign the post (single or carousel).
+  - **Delete** — with an option to also delete it from Instagram.
+  - **View on Instagram / TikTok** once published.
+- **Custom Post** — paste a video link, pick accounts, write the caption → Reel and/or TikTok video.
+- **Feed Items** — everything read from your feeds, searchable and filterable. The **⋯** menu on each item offers **Create with AI** (AI decides photo or carousel) and **Create post** (one photo with the rule's layout), for each account that has a rule for that feed.
+- **RSS Feeds** — add feeds, **Test feed** (shows the first items exactly as the app reads them, with the photos it found), set CSS selectors, **Check now**.
+- **Rules** — connect a feed to an account and a layout; caption template, hashtags, "Let AI design each post", "Publish automatically".
+- **Layouts** — gallery of slide templates with previews; edit the HTML with a live preview; duplicate; import the sport layouts.
+- **Accounts** — Instagram and TikTok accounts: test the connection, extend/refresh logins, set the brand name shown on images, TikTok privacy settings, and the TikTok setup checklist.
+
+The app's name comes from `APP_NAME` in `.env` (default "RSS to Instagram"; the design uses "OmniPulse").
+
+---
 
 ## Requirements
 
-- PHP 8.3+ with GD, Composer, Node 20+
-- Google Chrome or Chromium (for drawing images); set `CHROME_PATH` if it isn't on the PATH
-- An Instagram **Business or Creator** account linked to a Facebook Page, and a Meta app with `instagram_basic`, `instagram_content_publish` and `pages_show_list`
+| What | Why | Check |
+|---|---|---|
+| **PHP 8.3+** with `gd`, `mbstring`, `dom`, `simplexml`, `pdo_sqlite` or `pdo_mysql` | the app | `php -v`, `php -m` |
+| **Composer 2** | PHP packages | `composer -V` |
+| **Node.js 20+** and npm | building the frontend | `node -v` |
+| **Google Chrome or Chromium** | drawing post images from the HTML layouts | `google-chrome --version` |
+| **yt-dlp** | downloading videos for custom video posts | `yt-dlp --version` |
+| **ffmpeg** (with `ffprobe`, and an H.264 encoder: `libx264` or `libopenh264`) | converting videos | `ffmpeg -version` |
+| A **database** | SQLite (default, zero setup) or MySQL/MariaDB/PostgreSQL | |
+| A **public https address** | Instagram and TikTok download the media from it | a domain, or ngrok / Cloudflare Tunnel |
 
-## Setup
+yt-dlp and ffmpeg are only needed for custom video posts; Chrome is needed for every image post.
+
+Accounts you will need on the outside:
+
+- **Instagram**: a **Business or Creator** Instagram account linked to a **Facebook Page**, and a Meta developer app.
+- **TikTok** (optional): a TikTok developer app with Login Kit and the Content Posting API.
+- **OpenAI** (optional): an API key.
+
+---
+
+## Installation
 
 ```bash
-composer install && npm install
-cp .env.example .env && php artisan key:generate
-php artisan migrate --seed        # creates test@example.com / password and the sport layouts
+git clone git@github.com:manandyan-rub/mathDashboard.git omnipulse
+cd omnipulse
+git checkout rss-to-instagram
+
+composer install
+npm install
+
+cp .env.example .env
+php artisan key:generate
+```
+
+Choose a database in `.env`. SQLite needs nothing more:
+
+```env
+DB_CONNECTION=sqlite
+```
+
+or MySQL:
+
+```env
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=omnipulse
+DB_USERNAME=root
+DB_PASSWORD=secret
+```
+
+Then create the tables, a first user and the sport layouts, link the public storage folder and build the frontend:
+
+```bash
+php artisan migrate --seed
 php artisan storage:link
 npm run build
 ```
 
-Run the app, the queue worker and the scheduler (`composer run dev` starts the server, queue and Vite together):
+`--seed` creates the user **test@example.com** with the password **password** and imports the 14 sport layouts. Change that password (Profile page) or register your own user and delete it before going live.
+
+---
+
+## Running it
+
+The app needs **three processes** (four while developing the frontend):
 
 ```bash
-php artisan serve
-php artisan queue:work
-php artisan schedule:work         # in production: cron `* * * * * php artisan schedule:run`
+php artisan serve --port=8000      # the web app
+php artisan queue:work             # publishes posts, draws thumbnails, downloads videos
+php artisan schedule:work          # checks feeds every 10 minutes, refreshes tokens daily
+npm run dev                        # only while editing the Vue/CSS code
 ```
 
-Useful commands: `php artisan feeds:fetch [feed-id]` and `php artisan instagram:refresh-tokens`.
+In production, run `queue:work` under a process manager (Supervisor, systemd) and add one cron entry instead of `schedule:work`:
 
-## Going live
+```cron
+* * * * * cd /path/to/omnipulse && php artisan schedule:run >> /dev/null 2>&1
+```
 
-Instagram downloads each image from its URL, so `APP_URL` must be a public **https** domain (or use a public S3 disk via `INSTAGRAM_IMAGE_DISK`). Publishing from `localhost` fails with an image download error.
+> **Restart `queue:work` after every code or `.env` change.** A running worker keeps the old code and settings in memory.
 
-Limits: about 100 API posts per account per 24 hours (the app stops at `INSTAGRAM_DAILY_LIMIT` and retries hourly), captions up to 2,200 characters, up to 30 hashtags. Links in captions are not clickable.
+Laravel's own dev runner (`composer run dev`) can also start the development processes for you.
+
+---
+
+## Making it reachable from the internet
+
+Instagram and TikTok download every image and video from its public URL, which is built from `APP_URL`. While developing on your own computer, use a tunnel:
+
+```bash
+ngrok http 8000
+```
+
+Put the https address ngrok prints into `.env` and restart the server and the queue worker:
+
+```env
+APP_URL=https://your-name.ngrok-free.dev
+```
+
+Good to know:
+
+- Free ngrok accounts get one fixed address, so you usually set this once.
+- ngrok's free plan shows browsers a warning page. The app avoids this by showing its own images through relative links, so you can keep using `http://127.0.0.1:8000` to work in the app; Instagram and TikTok download through the ngrok address.
+- A Cloudflare quick tunnel works too: `cloudflared tunnel --url http://127.0.0.1:8000` (its address changes every time).
+- In production, use your real domain, or store media on a public S3-compatible bucket with `INSTAGRAM_IMAGE_DISK`.
+
+---
+
+## Connecting Instagram
+
+1. Switch the Instagram account to **Business** or **Creator** (Instagram app → Settings → Account type) and link it to a **Facebook Page**.
+2. Create an app at **developers.facebook.com** and add the Instagram Graph API.
+3. In the **Graph API Explorer**, generate a user token with the permissions `instagram_basic`, `instagram_content_publish` and `pages_show_list`.
+4. Find the Instagram account ID: query `me/accounts?fields=instagram_business_account` in the Explorer. The number under `instagram_business_account.id` (like `17841400000000000`) is what you need — not the @username.
+5. In the app: **Accounts → Add Instagram**, paste the ID and the token, save. The app checks them right away and shows the @username when they work.
+
+Explorer tokens last about an hour. To get a 60-day token, put your app's ID and secret in `.env` and press **Extend token** (the daily scheduled job also extends tokens that are close to expiring):
+
+```env
+FACEBOOK_APP_ID=...
+FACEBOOK_APP_SECRET=...
+```
+
+---
+
+## Connecting TikTok
+
+TikTok has no "paste a token" option; accounts connect through TikTok's own sign-in page.
+
+1. Create an app at **developers.tiktok.com**. Add **Login Kit** and the **Content Posting API**, and turn on **Direct Post**.
+2. Request the scopes `user.info.basic` and `video.publish`.
+3. Add the **redirect URI**: `{APP_URL}/accounts/tiktok/callback` (the Accounts page shows your exact one).
+4. Under **URL properties**, verify the URL prefix `{APP_URL}/storage/posts/`. TikTok only pulls photos and videos from verified URLs. TikTok gives you a small verification file — put it in `storage/app/public/posts/`.
+5. Put the app keys in `.env` and restart the server and queue worker:
+   ```env
+   TIKTOK_CLIENT_KEY=...
+   TIKTOK_CLIENT_SECRET=...
+   ```
+6. In the app: **Accounts → Connect TikTok**, sign in and allow access. You land on the account's settings: choose **who can see the posts** (only the options TikTok allows for that account), automatic music for photo posts, and comments.
+
+TikTok's rules that the app can't change:
+
+- **Until TikTok audits and approves your app, posts can only be private ("Only me")**, and only the app's test users can connect.
+- TikTok doesn't let apps delete posts — delete them in the TikTok app.
+- The sign-in renews itself every day and lasts a year; use **Reconnect TikTok** if it stops working.
+
+How posts map to TikTok: image posts become **photo posts** (the same slides, as a swipeable carousel when there are several; the first slide's title is the TikTok title, max 90 characters; the caption is the description). Video posts become **TikTok videos** (the caption is the TikTok caption, max 2,200 characters).
+
+---
+
+## Turning on AI
+
+```env
+OPENAI_API_KEY=sk-...
+OPENAI_MODEL=gpt-4.1-mini
+```
+
+Restart the server and the queue worker. You can use any OpenAI chat model that supports structured outputs (JSON schema); `gpt-4.1-mini` is only the default.
+
+Where AI shows up:
+
+- **Feed Items → ⋯ → Create with AI** — make a post from any article.
+- **Post Queue → Ask AI** — redesign an existing post.
+- **Rules → "Let AI design each post"** — every new article from that feed is designed by AI automatically. If AI fails, the rule's normal layout is used and the post waits for approval, with the reason shown.
+
+What the AI gets: the article title, summary and text (up to about 9,000 characters), the photos found in the article, the account's brand name, and **all your active layouts with their "When to use it" descriptions**. Good layout descriptions are what make the AI choose well — the sport layouts say things like "Use only for the first carousel slide" or "Put only the score in the title".
+
+What the AI decides (as strict JSON, checked by the app before use):
+
+- **single** (one main fact) or **carousel** (2–10 slides: several facts, numbers, quotes or steps);
+- the layout of each slide, its title (short) and body text, and which photo it uses;
+- a caption (placed where `{summary}` is in the rule's caption template) and 3–8 hashtags (added to the rule's own).
+
+It writes in the feed's language (Armenian, English or Russian; anything else: the article's language) and is told to use only facts from the article. Unknown layouts, missing photos and over-long texts are corrected automatically. Always skim AI posts before publishing them.
+
+---
+
+## Your first automatic post, step by step
+
+1. **Accounts** → connect Instagram (and/or TikTok).
+2. **Layouts** → *Import sport layouts* (or design your own).
+3. **RSS Feeds** → *Add feed*: name, feed URL, language. Press **Test feed** to see the first items and photos. Save, then **Check now**.
+   The first check only records the articles that are already in the feed — it never posts them. Only articles published **after** that become posts.
+4. **Rules** → *New rule*: this feed → this layout → this account. Write the caption template, add hashtags, decide on **AI** and **Publish automatically**.
+5. Wait for the next article (feeds are checked every 10 minutes), or make one right away from **Feed Items → ⋯**.
+6. **Post Queue** → look at the post, edit if needed, press **Publish**. The card shows *Queued → Publishing… → Published* and a link to the post.
+
+### Caption templates
+
+Placeholders you can use in a rule's caption template:
+
+| Placeholder | Becomes |
+|---|---|
+| `{title}` | article title |
+| `{summary}` | article summary — or the AI-written caption when AI is used |
+| `{url}` | article link (Instagram doesn't make links in captions clickable) |
+| `{feed}` | the feed's name |
+| `{hashtags}` | the rule's hashtags (+ AI hashtags), up to 30, each with `#` |
+
+Default: `{title}` / `{summary}` / `Read more: {url}` / `{hashtags}`, each on its own paragraph. Empty placeholders don't leave gaps. Captions are cut at Instagram's 2,200 characters.
+
+### CSS selectors for feeds
+
+Many feeds include only a short summary. Give the feed a **body selector** (e.g. `.article-content`) and the app opens each article page and reads the full text from it. An **image selector** (e.g. `.article-header img`) picks the main photo from the page; without it the app uses the page's share image (`og:image`), then the feed's own image. Use **Test feed** to check the result before saving.
+
+---
+
+## Layouts: designing the post images
+
+A layout is an HTML snippet with inline styles, designed for a **468×585** box (4:5). The server renders it with headless Chrome at 2.3× and saves a **1080×1350** JPEG. The format is the same as cmsfly-postable's, so layouts can be copied between the two.
+
+### Placeholders and blocks
+
+| Syntax | Meaning |
+|---|---|
+| `:title` | slide title (escaped; in uppercase titles Armenian `և` is written `եվ`) |
+| `:body` | slide second text |
+| `:brand` | brand name of the account (Accounts → "Brand on images"), or the feed name |
+| `src=":image"` | the slide's photo |
+| `{{image}}…{{/image}}` | only when the slide has a photo |
+| `{{no-image}}…{{/no-image}}` | only when it has no photo (e.g. a gradient background) |
+| `{{body}}…{{/body}}` | only when the slide has body text |
+| `{{overlay}}…{{/overlay}}` | photo version used when "Black-and-white photo" is on |
+| `{{no-overlay}}…{{/no-overlay}}` | photo version used when it is off |
+
+A layout "has a body" when its template contains `:body`; this decides whether the slide editor and the AI offer a second text.
+
+Fonts: use `font-family:'Google Sans',…`. It is mapped to the bundled **Noto Sans** and **Noto Sans Armenian** (both under the SIL Open Font License, see `resources/fonts/`), so text renders identically on every server.
+
+Minimal example:
+
+```html
+<div style="position:relative;width:100%;height:100%;background:#111;color:#fff;font-family:'Google Sans',sans-serif">
+  {{image}}<img src=":image" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">{{/image}}
+  <div style="position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.9),transparent 60%)"></div>
+  <div style="position:absolute;left:24px;top:20px;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase">:brand</div>
+  <div style="position:absolute;left:24px;right:24px;bottom:28px">
+    <h2 style="margin:0;font-size:26px;font-weight:700;line-height:1.15">:title</h2>
+    {{body}}<p style="margin:10px 0 0;font-size:14px;line-height:1.5;opacity:.85">:body</p>{{/body}}
+  </div>
+</div>
+```
+
+The layout editor shows a live preview as you type, and lets you try your own headline, text, photo URL and brand. Write a clear **"When to use it"** description — the AI relies on it.
+
+---
+
+## Custom video posts (Reels and TikTok videos)
+
+**Custom Post** in the sidebar:
+
+1. Paste the link to a video page (YouTube, YouTube Shorts, TikTok, Instagram, X, Facebook, Vimeo, and the many other sites yt-dlp supports).
+2. Pick one or more accounts. Instagram accounts get a **Reel** (also shown in the profile grid); TikTok accounts get a **TikTok video** with the account's privacy setting.
+3. Write the caption (shared by all picked accounts).
+4. Choose **Post as soon as it's ready**, or leave it off to review the video in the Post Queue first.
+5. Confirm you own the video or have permission to repost it.
+
+In the background (job `PrepareVideo`):
+
+- **yt-dlp** downloads the video once (single video, max 500 MB, H.264/AAC preferred).
+- **ffmpeg** converts it to a vertical **1080×1920, 30 fps, H.264/AAC MP4**: the video fitted in the middle over a blurred, zoomed copy of itself. Videos must be 3 seconds to 15 minutes long (TikTok may allow less for some accounts — the app checks before posting).
+- A cover frame is saved for previews; the video is stored under `storage/app/public/posts/videos/…` (inside the TikTok-verified prefix).
+- While this runs, the post shows **Downloading…**. Failures show the reason (e.g. the site refused the download); **Retry** downloads again.
+- After publishing, the video file is **deleted** as soon as every account that shares it has published it. The post record stays.
+
+Video jobs can run for several minutes, so set `DB_QUEUE_RETRY_AFTER=2000` (see below).
+
+---
+
+## Settings reference (`.env`)
+
+All settings the app reads, beyond Laravel's standard ones (`.env.example` lists them with comments):
+
+| Setting | Default | What it does |
+|---|---|---|
+| `APP_URL` | | **Public https address** of the app. Media URLs, the TikTok redirect URI and the TikTok URL prefix are built from it. |
+| `APP_NAME` | `RSS to Instagram` | Name shown in the app ("OmniPulse" in the design). |
+| `INSTAGRAM_IMAGE_DISK` | `public` | Filesystem disk for rendered images and videos. Use an S3 disk in production. |
+| `CHROME_PATH` | *(auto)* | Path to Chrome/Chromium; empty = find `google-chrome` / `chromium` on the PATH. |
+| `YT_DLP_PATH` | *(auto)* | Path to yt-dlp. |
+| `FFMPEG_PATH` / `FFPROBE_PATH` | *(auto)* | Paths to ffmpeg / ffprobe. |
+| `DB_QUEUE_RETRY_AFTER` | `90` (Laravel) | Set to `2000`: longer than the longest job, or a second worker may run the same job again. |
+| `INSTAGRAM_GRAPH_URL` | `https://graph.facebook.com/v25.0` | Graph API base URL / version. |
+| `INSTAGRAM_DAILY_LIMIT` | `50` | Max posts per account per 24 hours; extra posts wait and retry hourly. Applies to TikTok accounts too. |
+| `FACEBOOK_APP_ID` / `FACEBOOK_APP_SECRET` | | Needed only to extend Instagram tokens to 60 days. |
+| `TIKTOK_CLIENT_KEY` / `TIKTOK_CLIENT_SECRET` | | TikTok app keys; enable "Connect TikTok". |
+| `TIKTOK_API_URL` | `https://open.tiktokapis.com/v2` | TikTok API base URL. |
+| `OPENAI_API_KEY` | | Enables all AI features. |
+| `OPENAI_MODEL` | `gpt-4.1-mini` | Any chat model with structured outputs. |
+| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Change only for an OpenAI-compatible proxy. |
+
+---
+
+## Commands and background jobs
+
+| Command | When | What it does |
+|---|---|---|
+| `php artisan feeds:fetch [feed-id]` | every 10 min (scheduler) | Reads active feeds, stores new items, creates posts through the rules. |
+| `php artisan instagram:refresh-tokens` | daily (scheduler) | Extends Instagram tokens that expire within 10 days (needs the Facebook app ID/secret). |
+| `php artisan db:seed --class=SportLayoutSeeder` | once | Imports/updates the 14 sport layouts. |
+
+| Job (queue) | What it does |
+|---|---|
+| `PublishPost` | Publishes one post (photo, carousel, Reel, TikTok photo or video) and waits for the platform to finish processing. Never retried automatically after the platform may have accepted it, so nothing is posted twice. One post per account at a time. |
+| `PrepareVideo` | Downloads and converts a video for one or more posts. |
+| `WarmLayoutThumbnail` | Draws a layout's gallery preview ahead of time. |
+
+---
+
+## Project structure
+
+```
+app/
+  Console/Commands/      FetchFeeds, RefreshInstagramTokens
+  Enums/PostStatus.php   preparing · pending · queued · publishing · published · failed
+  Http/Controllers/      Dashboard, Feed, FeedItem, Rule, Layout, Post, CustomPost, InstagramAccount (Instagram + TikTok)
+  Jobs/                  PublishPost, PrepareVideo, WarmLayoutThumbnail
+  Models/                Feed, FeedItem, Rule, Layout, Post, InstagramAccount (holds every platform)
+  Services/
+    FeedReader           RSS 2.0 / RSS 1.0 / Atom parsing
+    ArticleScraper       full text + photo from article pages (CSS selectors, og:image)
+    ImageUrlUpgrader     thumbnail URL → full-size URL (BBC, WordPress)
+    FeedImporter         new items → posts, through the rules
+    SlideRenderer        HTML layout → 1080×1350 JPEG with headless Chrome
+    PostFactory          builds slides, renders them, queues publishing
+    CaptionBuilder       caption templates and hashtags
+    AiPostDesigner       OpenAI: single or carousel, layouts, texts, caption
+    InstagramPublisher   Graph API: photo, carousel, Reel, delete, tokens
+    TikTokPublisher      OAuth, token refresh, creator info, photo posts, videos
+    VideoDownloader      yt-dlp + ffmpeg
+    VideoStorage         deletes shared video files once no post needs them
+config/  instagram.php · tiktok.php · video.php · services.php (openai)
+database/seeders/SportLayoutSeeder.php   the 14 cmsfly sport layouts
+resources/fonts/   Noto Sans + Noto Sans Armenian (OFL)
+resources/js/Pages/   Dashboard, Posts (Index, Custom), Items, Feeds, Rules, Layouts, Accounts, Welcome (landing)
+resources/js/Components/   PostEditor, LayoutPicker, ConfirmDialog, PlatformIcon, …
+```
+
+The accounts table is still called `instagram_accounts` for historical reasons; its `platform` column says `instagram` or `tiktok` (for TikTok, `ig_user_id` holds the TikTok open_id).
+
+---
+
+## Limits to know about
+
+**Instagram (Graph API)**
+- Business or Creator account linked to a Facebook Page only.
+- About **100 API posts per 24 hours** per account (the app stops at `INSTAGRAM_DAILY_LIMIT`).
+- Captions up to **2,200** characters, up to **30** hashtags; links in captions are not clickable.
+- Carousels: **2–10** items. Images must be JPEG (the app always makes JPEGs). Reels: up to 15 minutes via the API.
+
+**TikTok (Content Posting API)**
+- Unaudited apps: **private posts only** and only test users.
+- Photo posts: up to 35 images (the app uses up to 10); title up to 90 characters, description up to 4,000.
+- Videos: the maximum length depends on the account (often 10 minutes); caption up to 2,200 characters.
+- Media must come from a **verified URL prefix**. Apps can't delete posts.
+
+**OpenAI**
+- Each AI design is one API call (billed by OpenAI per token). Expect 10–30 seconds.
+
+---
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| Posts stay **Queued** forever | No queue worker for *this* app is running (a worker started in another project uses another database). Start `php artisan queue:work` in this folder. |
+| *"The media could not be fetched from this URI: http://127.0.0.1…"* | `APP_URL` is a local address. Set it to your public https address (ngrok/domain) and **restart the server and the worker**. |
+| *"Invalid OAuth access token – Cannot parse access token"* | The account's token is wrong or not an Instagram/Facebook token (e.g. a placeholder). Paste a Graph API Explorer token in the account. |
+| Post images are broken **in the app** when opened through ngrok | ngrok's free warning page; open the app at `http://127.0.0.1:8000` instead (Instagram and TikTok are not affected). |
+| Blurry photos | The feed gives a small thumbnail and the page has no larger image. Set an **image selector** on the feed, or press **Layout · change** to redraw (it re-checks the page for a better photo). |
+| *"Image rendering failed: … Chrome …"* | Chrome/Chromium isn't installed or not found; install it or set `CHROME_PATH`. |
+| Layout gallery is slow the first time | Thumbnails are drawn once and cached; with `php artisan serve` they are drawn one after another. The queue worker pre-draws them after import/save. |
+| TikTok: *url_ownership_unverified* | Verify `{APP_URL}/storage/posts/` under "URL properties" in the TikTok developer portal. |
+| TikTok: only "Only me" can be chosen | Your TikTok app hasn't passed TikTok's audit yet. |
+| Video: *"Could not download the video"* | The site refused the download, the video is private/age-restricted, or yt-dlp is outdated (`yt-dlp -U`). |
+| Video job runs twice / stops after 90 s | Set `DB_QUEUE_RETRY_AFTER=2000` and restart the worker. |
+| Changed `.env` but nothing changed | Restart `php artisan serve` and `php artisan queue:work` (and run `php artisan config:clear` if you cached config). |
+| "Create with AI" is greyed out | `OPENAI_API_KEY` isn't set (or the server wasn't restarted after setting it). |
+
+Logs: `storage/logs/laravel.log`. Every failed post also shows its error on its card in the Post Queue.
+
+---
+
+## Security and responsible use
+
+- Access tokens and refresh tokens are **encrypted** in the database (with `APP_KEY` — keep it secret and don't change it, or stored tokens become unreadable).
+- All pages require sign-in. Rendered images and videos under `/storage/posts/` are public by design (the platforms must be able to download them).
+- Feed text is escaped before it is placed into layouts; photos are downloaded and checked by the server before Chrome renders them, so Chrome never fetches arbitrary URLs.
+- Only post content you have the right to post. Reposting other people's articles, photos or videos without permission can break copyright and get accounts restricted — the Custom Post form asks you to confirm this every time.
+- The seeded user `test@example.com` / `password` is for local use only.
