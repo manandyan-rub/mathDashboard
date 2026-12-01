@@ -56,7 +56,7 @@ class RuleController extends Controller
     private function options(): array
     {
         return [
-            'feeds' => Feed::orderBy('name')->get(['id', 'name']),
+            'feeds' => Feed::orderBy('name')->get(['id', 'name', 'type']),
             'accounts' => InstagramAccount::orderBy('platform')->orderBy('name')->get(['id', 'platform', 'name', 'username']),
             'layouts' => Layout::active()->orderBy('name')->get(['id', 'name', 'description']),
             'defaultCaption' => Rule::DEFAULT_CAPTION,
@@ -74,6 +74,7 @@ class RuleController extends Controller
             'layout_id' => ['required', 'exists:layouts,id'],
             'auto_publish' => ['boolean'],
             'use_ai' => ['boolean'],
+            'videos_as_reels' => ['boolean'],
             'caption_template' => ['required', 'string', 'max:2200'],
             'hashtags' => ['nullable', 'string', 'max:1024'],
             'active' => ['boolean'],

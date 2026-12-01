@@ -7,9 +7,26 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['name', 'url', 'locale', 'body_selector', 'image_selector', 'active'])]
+#[Fillable(['name', 'type', 'url', 'locale', 'body_selector', 'image_selector', 'active'])]
 class Feed extends Model
 {
+    public const RSS = 'rss';
+
+    public const TELEGRAM = 'telegram';
+
+    protected $attributes = ['type' => self::RSS];
+
+    public function isTelegram(): bool
+    {
+        return $this->type === self::TELEGRAM;
+    }
+
+    /** The channel username of a Telegram feed (from https://t.me/s/<name>). */
+    public function telegramChannel(): ?string
+    {
+        return $this->isTelegram() ? basename(parse_url($this->url, PHP_URL_PATH) ?: '') : null;
+    }
+
     protected function casts(): array
     {
         return [

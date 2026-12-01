@@ -3,6 +3,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/PageHeader.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
+import { Rss, Send } from 'lucide-vue-next';
 import { ref } from 'vue';
 
 defineProps({ feeds: Array });
@@ -25,7 +26,7 @@ function when(date) {
     <AuthenticatedLayout>
         <template #header>
             <PageHeader title="Feeds" subtitle="Feeds are checked every 10 minutes.">
-                <Link :href="route('feeds.create')" class="btn-primary">Add feed</Link>
+                <Link :href="route('feeds.create')" class="btn-primary">Add feed or channel</Link>
             </PageHeader>
         </template>
 
@@ -51,8 +52,12 @@ function when(date) {
                         <tbody class="divide-y divide-zinc-100">
                             <tr v-for="feed in feeds" :key="feed.id">
                                 <td class="max-w-xs px-4 py-3">
-                                    <Link :href="route('feeds.edit', feed.id)" class="font-medium text-zinc-900 hover:underline">{{ feed.name }}</Link>
-                                    <div class="truncate text-xs text-zinc-500">{{ feed.url }}</div>
+                                    <Link :href="route('feeds.edit', feed.id)" class="inline-flex items-center gap-1.5 font-medium text-zinc-900 hover:underline">
+                                        <Send v-if="feed.type === 'telegram'" class="h-3.5 w-3.5 text-sky-600" />
+                                        <Rss v-else class="h-3.5 w-3.5 text-brand-600" />
+                                        {{ feed.name }}
+                                    </Link>
+                                    <div class="truncate text-xs text-zinc-500">{{ feed.type === 'telegram' ? 'Telegram · @' + feed.url.split('/').pop() : feed.url }}</div>
                                     <div v-if="feed.last_error" class="mt-1 text-xs text-red-600">{{ feed.last_error }}</div>
                                 </td>
                                 <td class="px-4 py-3"><StatusBadge :status="feed.active ? 'active' : 'off'" /></td>

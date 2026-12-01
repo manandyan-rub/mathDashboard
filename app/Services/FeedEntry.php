@@ -17,6 +17,10 @@ final readonly class FeedEntry
         public ?string $body = null,
         public ?string $imageUrl = null,
         public ?CarbonImmutable $publishedAt = null,
+        /** @var list<string> every photo of the post (Telegram albums) */
+        public array $photos = [],
+        /** Page a video can be downloaded from (yt-dlp), when the post has one. */
+        public ?string $videoUrl = null,
     ) {}
 
     public function with(array $changes): self

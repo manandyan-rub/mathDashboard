@@ -128,8 +128,12 @@ function tokenDays(account) {
                         <Link v-for="feed in feeds" :key="feed.id" :href="route('feeds.edit', feed.id)" class="card p-5 transition-all hover:border-zinc-400">
                             <div class="mb-4 flex items-start justify-between gap-3">
                                 <div class="flex min-w-0 items-center gap-3">
-                                    <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-brand-200/70 bg-brand-50 text-brand-600">
-                                        <Rss class="h-5 w-5" />
+                                    <div
+                                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border"
+                                        :class="feed.type === 'telegram' ? 'border-sky-200/70 bg-sky-50 text-sky-600' : 'border-brand-200/70 bg-brand-50 text-brand-600'"
+                                    >
+                                        <Send v-if="feed.type === 'telegram'" class="h-5 w-5" />
+                                        <Rss v-else class="h-5 w-5" />
                                     </div>
                                     <div class="min-w-0">
                                         <h3 class="truncate text-sm font-bold text-zinc-950">{{ feed.name }}</h3>

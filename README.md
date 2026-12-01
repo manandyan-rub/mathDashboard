@@ -36,6 +36,7 @@ Built with **Laravel 13**, **Vue 3 + Inertia**, Tailwind CSS, headless **Chrome*
 
 | | |
 |---|---|
+| **Telegram channels** | Any public Telegram channel works as a source (paste `@name`, a `t.me` link or a Telegram Web link). Posts come in with their text and all their photos; posts with a video can become a Reel or TikTok video. No bot or API key needed. |
 | **Reads any feed** | RSS 2.0, RSS 1.0 and Atom. Optional CSS selectors pull the full article text and main photo from the article page when a feed only has a short summary. Feeds are checked every 10 minutes. |
 | **Finds the best photo** | Feeds often carry tiny thumbnails (BBC: 240 px). The app opens the article page and uses its large share image (`og:image`), and upgrades known thumbnail URLs (BBC, WordPress) to the full-size, unbranded version. |
 | **Draws the images** | HTML/CSS slide templates are rendered by headless Chrome into crisp 1080×1350 JPEGs on the server — no browser tab needs to be open. 14 sport layouts are included. Armenian and Latin text render correctly (fonts are bundled). |
@@ -54,7 +55,7 @@ Built with **Laravel 13**, **Vue 3 + Inertia**, Tailwind CSS, headless **Chrome*
 
 ```mermaid
 flowchart LR
-    A[RSS / Atom feed] -->|every 10 min| B[Feed items]
+    A[RSS / Atom feed<br/>or Telegram channel] -->|every 10 min| B[Feed items]
     B --> C{Rule for this feed?}
     C -->|layout| D[Slides]
     C -->|AI on| E[OpenAI designs<br/>single or carousel] --> D
@@ -90,7 +91,7 @@ After signing in you get a sidebar with these pages:
   - **View on Instagram / TikTok** once published.
 - **Custom Post** — paste a video link, pick accounts, write the caption → Reel and/or TikTok video.
 - **Feed Items** — everything read from your feeds, searchable and filterable. The **⋯** menu on each item offers **Create with AI** (AI decides photo or carousel) and **Create post** (one photo with the rule's layout), for each account that has a rule for that feed.
-- **RSS Feeds** — add feeds, **Test feed** (shows the first items exactly as the app reads them, with the photos it found), set CSS selectors, **Check now**.
+- **RSS Feeds** — add RSS/Atom feeds or Telegram channels, **Test feed** (shows the first items exactly as the app reads them, with the photos it found), set CSS selectors, **Check now**.
 - **Rules** — connect a feed to an account and a layout; caption template, hashtags, "Let AI design each post", "Publish automatically".
 - **Layouts** — gallery of slide templates with previews; edit the HTML with a live preview; duplicate; import the sport layouts.
 - **Accounts** — Instagram and TikTok accounts: test the connection, extend/refresh logins, set the brand name shown on images, TikTok privacy settings, and the TikTok setup checklist.
@@ -304,6 +305,15 @@ Placeholders you can use in a rule's caption template:
 
 Default: `{title}` / `{summary}` / `Read more: {url}` / `{hashtags}`, each on its own paragraph. Empty placeholders don't leave gaps. Captions are cut at Instagram's 2,200 characters.
 
+### Telegram channels as a source
+
+**RSS Feeds → Add feed or channel → Telegram channel.** Enter the channel as `@name`, `t.me/name`, `https://t.me/s/name`, a post link, or a Telegram Web link like `https://web.telegram.org/k/#@name`.
+
+- The app reads the channel's public web preview (`https://t.me/s/<name>`) every 10 minutes — no bot, API key or Telegram login. It sees the latest ~20 posts.
+- Each post becomes a feed item: the first line with words is the title, the whole text is the summary, and **all photos** of the post are kept (albums give the AI photos for a carousel). Telegram serves photos at about 800 px wide.
+- Posts with a **video** are marked "video". With the rule option **"Videos become Reels / TikTok videos"** (on by default) they are downloaded from the post link with yt-dlp and posted as a Reel or TikTok video. From **Feed Items → ⋯** you can choose per post: *Create Reel / TikTok video* or *Create photo post*.
+- Only **public** channels with the web preview turned on can be read. Private channels and invite links (`t.me/+…`) can't.
+
 ### CSS selectors for feeds
 
 Many feeds include only a short summary. Give the feed a **body selector** (e.g. `.article-content`) and the app opens each article page and reads the full text from it. An **image selector** (e.g. `.article-header img`) picks the main photo from the page; without it the app uses the page's share image (`og:image`), then the feed's own image. Use **Test feed** to check the result before saving.
@@ -423,6 +433,7 @@ app/
   Models/                Feed, FeedItem, Rule, Layout, Post, InstagramAccount (holds every platform)
   Services/
     FeedReader           RSS 2.0 / RSS 1.0 / Atom parsing
+    TelegramChannelReader  public Telegram channels from t.me/s/<name>
     ArticleScraper       full text + photo from article pages (CSS selectors, og:image)
     ImageUrlUpgrader     thumbnail URL → full-size URL (BBC, WordPress)
     FeedImporter         new items → posts, through the rules
@@ -480,6 +491,7 @@ The accounts table is still called `instagram_accounts` for historical reasons; 
 | Video: *"Could not download the video"* | The site refused the download, the video is private/age-restricted, or yt-dlp is outdated (`yt-dlp -U`). |
 | Video job runs twice / stops after 90 s | Set `DB_QUEUE_RETRY_AFTER=2000` and restart the worker. |
 | Changed `.env` but nothing changed | Restart `php artisan serve` and `php artisan queue:work` (and run `php artisan config:clear` if you cached config). |
+| Telegram channel: *"no public web preview"* | The channel is private or its owner turned the preview off; only public channels can be read. |
 | "Create with AI" is greyed out | `OPENAI_API_KEY` isn't set (or the server wasn't restarted after setting it). |
 
 Logs: `storage/logs/laravel.log`. Every failed post also shows its error on its card in the Post Queue.

@@ -5,7 +5,7 @@ import Pagination from '@/Components/Pagination.vue';
 import PlatformIcon from '@/Components/PlatformIcon.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { Ellipsis, ExternalLink, ImagePlus, Sparkles } from 'lucide-vue-next';
+import { Clapperboard, Ellipsis, ExternalLink, ImagePlus, Images, Send, Sparkles } from 'lucide-vue-next';
 import { onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 
 const props = defineProps({ items: Object, feeds: Array, rules: Array, filters: Object, aiAvailable: Boolean });
@@ -42,11 +42,11 @@ onBeforeUnmount(() => {
 });
 
 const creating = reactive({ item: null, label: '' });
-function create(item, rule, ai) {
+function create(item, rule, ai, as = null) {
     openMenu.value = null;
     creating.item = item.id;
-    creating.label = ai ? 'AI is reading the article and designing the post…' : 'Drawing the post…';
-    router.post(route('items.posts.store', item.id), { rule_id: rule.id, ai }, { onFinish: () => (creating.item = null) });
+    creating.label = as === 'video' ? 'Starting the video download…' : ai ? 'AI is reading the article and designing the post…' : 'Drawing the post…';
+    router.post(route('items.posts.store', item.id), { rule_id: rule.id, ai, as }, { onFinish: () => (creating.item = null) });
 }
 
 function when(date) {
@@ -83,7 +83,11 @@ function when(date) {
                         <a :href="item.url" target="_blank" rel="noopener" class="font-medium text-zinc-900 hover:underline">{{ item.title }}</a>
                         <p class="mt-1 line-clamp-2 text-sm text-zinc-600">{{ item.summary }}</p>
                         <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-500">
-                            <span>{{ item.feed?.name }}</span>
+                            <span class="inline-flex items-center gap-1">
+                                <Send v-if="item.feed?.type === 'telegram'" class="h-3 w-3 text-sky-600" />{{ item.feed?.name }}
+                            </span>
+                            <span v-if="item.video_url" class="inline-flex items-center gap-1 rounded-md bg-zinc-900 px-1.5 py-0.5 text-[10px] font-bold text-white"><Clapperboard class="h-3 w-3" /> video</span>
+                            <span v-if="item.photos?.length > 1" class="inline-flex items-center gap-1 rounded-md bg-zinc-100 px-1.5 py-0.5 text-[10px] font-bold text-zinc-700"><Images class="h-3 w-3" /> {{ item.photos.length }} photos</span>
                             <span>·</span>
                             <span>{{ when(item.published_at || item.created_at) }}</span>
                             <Link
@@ -137,6 +141,23 @@ function when(date) {
 
                                     <template v-else>
                                         <button
+                                            v-if="item.video_url"
+                                            type="button"
+                                            role="menuitem"
+                                            class="flex w-full items-start gap-3 rounded-xl px-2.5 py-2 text-left transition hover:bg-zinc-50"
+                                            @click="create(item, rule, false, 'video')"
+                                        >
+                                            <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-white">
+                                                <Clapperboard class="h-3.5 w-3.5" />
+                                            </span>
+                                            <span>
+                                                <span class="block text-sm font-semibold text-zinc-900">
+                                                    Create {{ rule.instagram_account?.platform === 'tiktok' ? 'TikTok video' : 'Reel' }}
+                                                </span>
+                                                <span class="block text-xs text-zinc-500">Downloads the post's video and makes it vertical.</span>
+                                            </span>
+                                        </button>
+                                        <button
                                             type="button"
                                             role="menuitem"
                                             class="flex w-full items-start gap-3 rounded-xl px-2.5 py-2 text-left transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
@@ -157,13 +178,13 @@ function when(date) {
                                             type="button"
                                             role="menuitem"
                                             class="flex w-full items-start gap-3 rounded-xl px-2.5 py-2 text-left transition hover:bg-zinc-50"
-                                            @click="create(item, rule, false)"
+                                            @click="create(item, rule, false, 'image')"
                                         >
                                             <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-zinc-700">
                                                 <ImagePlus class="h-3.5 w-3.5" />
                                             </span>
                                             <span>
-                                                <span class="block text-sm font-semibold text-zinc-900">Create post</span>
+                                                <span class="block text-sm font-semibold text-zinc-900">Create {{ item.video_url ? 'photo post' : 'post' }}</span>
                                                 <span class="block text-xs text-zinc-500">One photo with the rule's layout.</span>
                                             </span>
                                         </button>
@@ -177,7 +198,7 @@ function when(date) {
                                     role="menuitem"
                                     class="mt-1 flex items-center gap-2 border-t border-zinc-100 px-2.5 pb-1.5 pt-2.5 text-xs font-medium text-zinc-500 hover:text-zinc-900"
                                 >
-                                    <ExternalLink class="h-3.5 w-3.5" /> Open article
+                                    <ExternalLink class="h-3.5 w-3.5" /> {{ item.feed?.type === 'telegram' ? 'Open in Telegram' : 'Open article' }}
                                 </a>
                             </div>
                         </Transition>

@@ -19,6 +19,9 @@ class CaptionBuilder
         $summary = $item->summary ?: ($item->body ? $this->text($item->body) : '');
         if (Str::lower($summary) === Str::lower($item->title)) {
             $summary = '';
+        } elseif ($item->title !== '' && str_starts_with($summary, $item->title)) {
+            // Telegram posts: the title is the text's first line; don't repeat it.
+            $summary = ltrim(mb_substr($summary, mb_strlen($item->title)), " \n.:-—");
         }
 
         $caption = strtr($rule?->caption_template ?: Rule::DEFAULT_CAPTION, [

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\PostStatus;
+use App\Jobs\PrepareVideo;
 use App\Jobs\PublishPost;
 use App\Models\FeedItem;
 use App\Models\Layout;
@@ -32,7 +33,7 @@ class PostFactory
      * from OpenAI; otherwise one slide with the rule's layout. Auto-publish
      * rules queue it immediately.
      */
-    public function fromRule(FeedItem $item, Rule $rule): ?Post
+    public function fromRule(FeedItem $item, Rule $rule, ?bool $asVideo = null): ?Post
     {
         $exists = Post::query()
             ->where('feed_item_id', $item->id)
@@ -41,6 +42,11 @@ class PostFactory
 
         if ($exists) {
             return null;
+        }
+
+        // Items with a video (e.g. Telegram video posts) become a Reel / TikTok video.
+        if ($item->video_url && ($asVideo ?? $rule->videos_as_reels)) {
+            return $this->videoFromItem($item, $rule);
         }
 
         $post = Post::create([
@@ -76,6 +82,25 @@ class PostFactory
         if ($rule->auto_publish) {
             $this->queue($post);
         }
+
+        return $post;
+    }
+
+    /** Downloads the item's video in the background and posts it as a Reel / TikTok video. */
+    private function videoFromItem(FeedItem $item, Rule $rule): Post
+    {
+        $post = Post::create([
+            'feed_item_id' => $item->id,
+            'rule_id' => $rule->id,
+            'instagram_account_id' => $rule->instagram_account_id,
+            'media_type' => Post::VIDEO,
+            'title' => Str::limit($item->title, 480),
+            'source_url' => $item->video_url,
+            'caption' => mb_substr($this->captions->build($item, $rule), 0, 2200),
+            'status' => PostStatus::Preparing,
+        ]);
+
+        PrepareVideo::dispatch([$post->id], (bool) $rule->auto_publish);
 
         return $post;
     }
@@ -184,7 +209,12 @@ class PostFactory
             return null;
         }
 
-        return Str::limit($text, 220);
+        // Telegram posts: the title is the text's first line; don't repeat it.
+        if ($item->title !== '' && str_starts_with($text, $item->title)) {
+            $text = ltrim(mb_substr($text, mb_strlen($item->title)), " \n.:-—");
+        }
+
+        return $text === '' ? null : Str::limit($text, 220);
     }
 
     public function queue(Post $post): void

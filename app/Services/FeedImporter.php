@@ -14,6 +14,7 @@ class FeedImporter
 
     public function __construct(
         private FeedReader $reader,
+        private TelegramChannelReader $telegram,
         private ArticleScraper $scraper,
         private PostFactory $posts,
     ) {}
@@ -31,7 +32,7 @@ class FeedImporter
         $firstCheck = $feed->last_checked_at === null;
 
         try {
-            $entries = $this->reader->read($feed->url);
+            $entries = $this->entries($feed);
         } catch (Throwable $e) {
             $feed->forceFill(['last_checked_at' => now(), 'last_error' => $e->getMessage()])->save();
 
@@ -73,7 +74,7 @@ class FeedImporter
      */
     public function preview(Feed $feed, int $limit = 3): array
     {
-        $entries = array_slice($this->reader->read($feed->url), 0, $limit);
+        $entries = array_slice($this->entries($feed), 0, $limit);
 
         return array_map(fn (FeedEntry $entry) => $this->enrich($feed, $entry), $entries);
     }
@@ -88,6 +89,11 @@ class FeedImporter
      */
     public function enrich(Feed $feed, FeedEntry $entry): FeedEntry
     {
+        // Telegram posts already carry their full text and original photos.
+        if ($feed->isTelegram()) {
+            return $entry;
+        }
+
         $bodyIsShort = mb_strlen(strip_tags((string) $entry->body)) < self::SHORT_BODY;
         $needsBody = $feed->body_selector && $bodyIsShort;
 
@@ -106,6 +112,10 @@ class FeedImporter
     public function refreshImage(FeedItem $item): void
     {
         $feed = $item->feed;
+        if ($feed?->isTelegram()) {
+            return;
+        }
+
         $scraped = $this->scraper->scrape($item->url, null, $feed?->image_selector);
         $best = ImageUrlUpgrader::upgrade($scraped['image_url'] ?? $item->image_url);
 
@@ -122,7 +132,17 @@ class FeedImporter
             'summary' => $entry->summary,
             'body' => $entry->body,
             'image_url' => $entry->imageUrl,
+            'photos' => $entry->photos ?: null,
+            'video_url' => $entry->videoUrl,
             'published_at' => $entry->publishedAt,
         ]);
+    }
+
+    /** @return list<FeedEntry> newest first */
+    private function entries(Feed $feed): array
+    {
+        return $feed->isTelegram()
+            ? $this->telegram->read($feed->url)
+            : $this->reader->read($feed->url);
     }
 }

@@ -19,17 +19,17 @@ class FeedItemController extends Controller
     public function index(Request $request): Response
     {
         $items = FeedItem::query()
-            ->with(['feed:id,name', 'posts:id,feed_item_id,instagram_account_id,status', 'posts.instagramAccount:id,platform,name'])
+            ->with(['feed:id,name,type', 'posts:id,feed_item_id,instagram_account_id,status', 'posts.instagramAccount:id,platform,name'])
             ->when($request->integer('feed'), fn ($q, $id) => $q->where('feed_id', $id))
             ->when($request->string('search')->trim()->value(), fn ($q, $search) => $q->where('title', 'like', "%{$search}%"))
             ->orderByDesc('published_at')
             ->orderByDesc('id')
-            ->paginate(25, ['id', 'feed_id', 'url', 'title', 'summary', 'image_url', 'published_at', 'created_at'])
+            ->paginate(25, ['id', 'feed_id', 'url', 'title', 'summary', 'image_url', 'photos', 'video_url', 'published_at', 'created_at'])
             ->withQueryString();
 
         return Inertia::render('Items/Index', [
             'items' => $items,
-            'feeds' => Feed::orderBy('name')->get(['id', 'name']),
+            'feeds' => Feed::orderBy('name')->get(['id', 'name', 'type']),
             'rules' => Rule::with('instagramAccount:id,platform,name,username')->where('active', true)->get(['id', 'name', 'feed_id', 'instagram_account_id', 'use_ai']),
             'aiAvailable' => app(AiPostDesigner::class)->available(),
             'filters' => ['feed' => $request->integer('feed') ?: null, 'search' => $request->string('search')->value()],
@@ -46,6 +46,7 @@ class FeedItemController extends Controller
         $data = $request->validate([
             'rule_id' => ['required', ValidationRule::exists('rules', 'id')->where('feed_id', $item->feed_id)],
             'ai' => ['boolean'],
+            'as' => ['nullable', 'in:image,video'],
         ]);
 
         $useAi = $request->boolean('ai');
@@ -59,7 +60,12 @@ class FeedItemController extends Controller
         $rule->use_ai = $useAi;
 
         $importer->refreshImage($item);
-        $post = $factory->fromRule($item->fresh(), $rule);
+        $asVideo = match ($data['as'] ?? null) {
+            'video' => true,
+            'image' => false,
+            default => $useAi ? false : null,
+        };
+        $post = $factory->fromRule($item->fresh(), $rule, $asVideo);
 
         if (! $post) {
             return back()->with('error', 'This item already has a post for '.$rule->instagramAccount->name.'.');
@@ -67,6 +73,10 @@ class FeedItemController extends Controller
 
         $post->refresh();
         $slides = count($post->images ?? []);
+
+        if ($post->isVideo()) {
+            return to_route('posts.index', ['status' => 'queued'])->with('success', 'Downloading the video. It will wait for your approval when ready.');
+        }
 
         if ($post->error) {
             return to_route('posts.index', ['status' => $post->status->value])->with('error', $post->error);

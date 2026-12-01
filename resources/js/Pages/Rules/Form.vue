@@ -24,6 +24,7 @@ const form = useForm({
     layout_id: props.rule?.layout_id ?? props.layouts[0]?.id ?? '',
     auto_publish: props.rule?.auto_publish ?? false,
     use_ai: props.rule?.use_ai ?? false,
+    videos_as_reels: props.rule?.videos_as_reels ?? true,
     caption_template: props.rule?.caption_template ?? props.defaultCaption,
     hashtags: props.rule?.hashtags ?? '',
     active: props.rule?.active ?? true,
@@ -120,6 +121,11 @@ async function destroy() {
                             :hint="aiAvailable
                                 ? 'OpenAI reads the article and decides: one image or a carousel of up to 10 slides, which layout each slide uses, the slide texts, and the caption text (used as {summary}) with extra hashtags. The layout above is used if AI fails.'
                                 : 'Needs OPENAI_API_KEY in .env. Until then the layout above is used.'"
+                        />
+                        <Toggle
+                            v-model="form.videos_as_reels"
+                            label="Videos become Reels / TikTok videos"
+                            hint="When a post has a video (e.g. Telegram channel posts), the video is downloaded and posted as an Instagram Reel or TikTok video instead of an image post."
                         />
                         <Toggle
                             v-model="form.auto_publish"
