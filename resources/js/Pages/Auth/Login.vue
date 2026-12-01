@@ -30,71 +30,44 @@ const submit = () => {
 </script>
 
 <template>
-    <GuestLayout>
+    <GuestLayout title="Welcome back" subtitle="Sign in to manage your feeds and post queue">
         <Head title="Log in" />
 
-        <div v-if="status" class="mb-4 text-sm font-medium text-green-600">
+        <div v-if="status" class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm font-medium text-emerald-700">
             {{ status }}
         </div>
 
-        <form @submit.prevent="submit">
+        <form class="space-y-4" @submit.prevent="submit">
             <div>
                 <InputLabel for="email" value="Email" />
-
-                <TextInput
-                    id="email"
-                    type="email"
-                    class="mt-1 block w-full"
-                    v-model="form.email"
-                    required
-                    autofocus
-                    autocomplete="username"
-                />
-
-                <InputError class="mt-2" :message="form.errors.email" />
+                <TextInput id="email" type="email" v-model="form.email" required autofocus autocomplete="username" placeholder="you@brand.com" />
+                <InputError class="mt-1.5" :message="form.errors.email" />
             </div>
 
-            <div class="mt-4">
-                <InputLabel for="password" value="Password" />
-
-                <TextInput
-                    id="password"
-                    type="password"
-                    class="mt-1 block w-full"
-                    v-model="form.password"
-                    required
-                    autocomplete="current-password"
-                />
-
-                <InputError class="mt-2" :message="form.errors.password" />
+            <div>
+                <div class="flex items-center justify-between">
+                    <InputLabel for="password" value="Password" />
+                    <Link v-if="canResetPassword" :href="route('password.request')" class="mb-1.5 text-xs font-semibold text-zinc-500 hover:text-zinc-900">
+                        Forgot password?
+                    </Link>
+                </div>
+                <TextInput id="password" type="password" v-model="form.password" required autocomplete="current-password" placeholder="••••••••" />
+                <InputError class="mt-1.5" :message="form.errors.password" />
             </div>
 
-            <div class="mt-4 block">
-                <label class="flex items-center">
-                    <Checkbox name="remember" v-model:checked="form.remember" />
-                    <span class="ms-2 text-sm text-gray-600"
-                        >Remember me</span
-                    >
-                </label>
-            </div>
+            <label class="flex items-center gap-2.5">
+                <Checkbox name="remember" v-model:checked="form.remember" />
+                <span class="text-xs font-semibold text-zinc-700">Remember me</span>
+            </label>
 
-            <div class="mt-4 flex items-center justify-end">
-                <Link
-                    v-if="canResetPassword"
-                    :href="route('password.request')"
-                    class="rounded-md text-sm text-gray-600 underline hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
-                >
-                    Forgot your password?
-                </Link>
-
-                <PrimaryButton
-                    class="ms-4"
-                    :class="{ 'opacity-25': form.processing }"
-                    :disabled="form.processing"
-                >
-                    Log in
-                </PrimaryButton>
-            </div>
+            <PrimaryButton class="w-full text-sm" :disabled="form.processing">
+                {{ form.processing ? 'Signing in…' : 'Sign in to dashboard' }}
+            </PrimaryButton>
         </form>
+
+        <p class="mt-5 text-center text-xs text-zinc-500">
+            Don't have an account?
+            <Link :href="route('register')" class="ml-1 font-bold text-brand-600 hover:text-brand-700">Create one</Link>
+        </p>
     </GuestLayout>
 </template>

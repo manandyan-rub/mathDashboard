@@ -11,6 +11,8 @@
         "laravel/framework": "^13.17",
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^3.0",
+        "symfony/css-selector": "^7.4",
+        "symfony/dom-crawler": "^7.4",
         "tightenco/ziggy": "^2.0"
     },
     "require-dev": {

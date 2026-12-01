@@ -1,0 +1,135 @@
+<script setup>
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import Field from '@/Components/Field.vue';
+import PageHeader from '@/Components/PageHeader.vue';
+import Toggle from '@/Components/Toggle.vue';
+import { postJson } from '@/lib/http';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
+
+const props = defineProps({ feed: Object });
+
+const form = useForm({
+    name: props.feed?.name ?? '',
+    url: props.feed?.url ?? '',
+    locale: props.feed?.locale ?? 'hy',
+    body_selector: props.feed?.body_selector ?? '',
+    image_selector: props.feed?.image_selector ?? '',
+    active: props.feed?.active ?? true,
+});
+
+const preview = ref({ loading: false, error: null, items: null });
+
+async function test() {
+    preview.value = { loading: true, error: null, items: null };
+    try {
+        const data = await postJson(route('feeds.preview'), {
+            url: form.url,
+            body_selector: form.body_selector || null,
+            image_selector: form.image_selector || null,
+        });
+        preview.value = { loading: false, error: null, items: data.items };
+    } catch (e) {
+        preview.value = { loading: false, error: e.message, items: null };
+    }
+}
+
+function submit() {
+    if (props.feed) {
+        form.put(route('feeds.update', props.feed.id), { preserveScroll: true });
+    } else {
+        form.post(route('feeds.store'));
+    }
+}
+
+function destroy() {
+    if (confirm(`Delete "${props.feed.name}"? Its items, rules and posts in this app are deleted too.`)) {
+        router.delete(route('feeds.destroy', props.feed.id));
+    }
+}
+
+const checking = ref(false);
+function check() {
+    checking.value = true;
+    router.post(route('feeds.check', props.feed.id), {}, { preserveScroll: true, onFinish: () => (checking.value = false) });
+}
+</script>
+
+<template>
+    <Head :title="feed ? feed.name : 'Add feed'" />
+
+    <AuthenticatedLayout>
+        <template #header>
+            <PageHeader :title="feed ? feed.name : 'Add feed'">
+                <template v-if="feed">
+                    <Link :href="route('items.index', { feed: feed.id })" class="btn-secondary">Items</Link>
+                    <button type="button" class="btn-secondary" :disabled="checking" @click="check">{{ checking ? 'Checking…' : 'Check now' }}</button>
+                </template>
+            </PageHeader>
+        </template>
+
+        <div>
+            <div class="grid gap-6 lg:grid-cols-5">
+                <form class="card space-y-5 p-6 lg:col-span-3" @submit.prevent="submit">
+                    <Field label="Name" id="name" :error="form.errors.name">
+                        <input id="name" v-model="form.name" type="text" class="input" placeholder="News.am" required />
+                    </Field>
+
+                    <Field label="Feed URL" id="url" :error="form.errors.url" hint="RSS 2.0, RSS 1.0 or Atom.">
+                        <input id="url" v-model="form.url" type="url" class="input" placeholder="https://example.com/rss" required />
+                    </Field>
+
+                    <Field label="Language" id="locale" :error="form.errors.locale">
+                        <select id="locale" v-model="form.locale" class="input">
+                            <option value="hy">Armenian</option>
+                            <option value="en">English</option>
+                            <option value="ru">Russian</option>
+                        </select>
+                    </Field>
+
+                    <fieldset class="space-y-4 rounded-xl border border-zinc-200 p-4">
+                        <legend class="px-1 text-sm font-medium text-zinc-700">Article page (optional)</legend>
+                        <p class="text-xs text-zinc-500">
+                            Many feeds only include a short summary. With these CSS selectors the app opens each article page to read the full
+                            text and main photo. Without an image selector it uses the feed's image, or the page's og:image.
+                        </p>
+                        <Field label="Body selector" id="body_selector" :error="form.errors.body_selector">
+                            <input id="body_selector" v-model="form.body_selector" type="text" class="input font-mono" placeholder=".article-content" />
+                        </Field>
+                        <Field label="Image selector" id="image_selector" :error="form.errors.image_selector">
+                            <input id="image_selector" v-model="form.image_selector" type="text" class="input font-mono" placeholder=".article-header img" />
+                        </Field>
+                    </fieldset>
+
+                    <Toggle v-model="form.active" label="Active" hint="Inactive feeds are not checked." />
+
+                    <div class="flex flex-wrap items-center gap-3 border-t border-zinc-100 pt-5">
+                        <button type="submit" class="btn-primary" :disabled="form.processing">{{ feed ? 'Save' : 'Add feed' }}</button>
+                        <button type="button" class="btn-secondary" :disabled="!form.url || preview.loading" @click="test">
+                            {{ preview.loading ? 'Reading…' : 'Test feed' }}
+                        </button>
+                        <button v-if="feed" type="button" class="btn-danger ms-auto" @click="destroy">Delete</button>
+                    </div>
+                </form>
+
+                <aside class="space-y-3 lg:col-span-2">
+                    <h3 class="text-sm font-semibold text-zinc-700">Preview</h3>
+                    <p v-if="!preview.items && !preview.error && !preview.loading" class="text-sm text-zinc-500">
+                        Use “Test feed” to see the first items as the app reads them.
+                    </p>
+                    <p v-if="preview.error" class="rounded-xl bg-rose-50 p-3 text-sm text-red-700">{{ preview.error }}</p>
+                    <p v-if="preview.items && !preview.items.length" class="text-sm text-zinc-500">The feed has no items.</p>
+                    <article v-for="item in preview.items" :key="item.url" class="card overflow-hidden">
+                        <img v-if="item.image_url" :src="item.image_url" alt="" class="aspect-video w-full object-cover" />
+                        <div v-else class="flex aspect-video items-center justify-center bg-zinc-100 text-xs text-zinc-500">No image found</div>
+                        <div class="p-3">
+                            <a :href="item.url" target="_blank" rel="noopener" class="text-sm font-medium text-zinc-900 hover:underline">{{ item.title }}</a>
+                            <p class="mt-1 line-clamp-3 text-xs text-zinc-600">{{ item.summary }}</p>
+                            <p class="mt-2 text-xs text-zinc-400">{{ item.body_length }} characters of article text</p>
+                        </div>
+                    </article>
+                </aside>
+            </div>
+        </div>
+    </AuthenticatedLayout>
+</template>

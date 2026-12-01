@@ -1,6 +1,13 @@
 <?php
 
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FeedController;
+use App\Http\Controllers\FeedItemController;
+use App\Http\Controllers\InstagramAccountController;
+use App\Http\Controllers\LayoutController;
+use App\Http\Controllers\PostController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\RuleController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -14,9 +21,33 @@ Route::get('/', function () {
     ]);
 });
 
-Route::get('/dashboard', function () {
-    return Inertia::render('Dashboard');
-})->middleware(['auth', 'verified'])->name('dashboard');
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('/dashboard', DashboardController::class)->name('dashboard');
+
+    Route::post('/feeds/preview', [FeedController::class, 'preview'])->name('feeds.preview');
+    Route::post('/feeds/{feed}/check', [FeedController::class, 'check'])->name('feeds.check');
+    Route::resource('feeds', FeedController::class)->except('show');
+
+    Route::get('/items', [FeedItemController::class, 'index'])->name('items.index');
+    Route::post('/items/{item}/posts', [FeedItemController::class, 'createPost'])->name('items.posts.store');
+
+    Route::post('/accounts/{account}/verify', [InstagramAccountController::class, 'verify'])->name('accounts.verify');
+    Route::post('/accounts/{account}/refresh-token', [InstagramAccountController::class, 'refreshToken'])->name('accounts.refresh-token');
+    Route::resource('accounts', InstagramAccountController::class)->except('show');
+
+    Route::post('/layouts/preview', [LayoutController::class, 'preview'])->name('layouts.preview');
+    Route::post('/layouts/import-sport', [LayoutController::class, 'importSport'])->name('layouts.import-sport');
+    Route::get('/layouts/{layout}/thumbnail', [LayoutController::class, 'thumbnail'])->name('layouts.thumbnail');
+    Route::resource('layouts', LayoutController::class)->except('show');
+
+    Route::resource('rules', RuleController::class)->except('show');
+
+    Route::get('/posts', [PostController::class, 'index'])->name('posts.index');
+    Route::patch('/posts/{post}', [PostController::class, 'update'])->name('posts.update');
+    Route::post('/posts/{post}/publish', [PostController::class, 'publish'])->name('posts.publish');
+    Route::post('/posts/{post}/regenerate', [PostController::class, 'regenerate'])->name('posts.regenerate');
+    Route::delete('/posts/{post}', [PostController::class, 'destroy'])->name('posts.destroy');
+});
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');

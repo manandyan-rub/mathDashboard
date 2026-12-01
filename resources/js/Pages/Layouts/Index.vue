@@ -1,0 +1,63 @@
+<script setup>
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import PageHeader from '@/Components/PageHeader.vue';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { ref } from 'vue';
+
+defineProps({ layouts: Array });
+
+const importing = ref(false);
+function importSport() {
+    importing.value = true;
+    router.post(route('layouts.import-sport'), {}, { onFinish: () => (importing.value = false) });
+}
+</script>
+
+<template>
+    <Head title="Layouts" />
+
+    <AuthenticatedLayout>
+        <template #header>
+            <PageHeader title="Layouts" subtitle="HTML slide templates, the same format as cmsfly-postable. Drawn at 468×585 and saved as 1080×1350.">
+                <button type="button" class="btn-secondary" :disabled="importing" @click="importSport">
+                    {{ importing ? 'Importing…' : 'Import sport layouts' }}
+                </button>
+                <Link :href="route('layouts.create')" class="btn-primary">New layout</Link>
+            </PageHeader>
+        </template>
+
+        <div>
+            <div>
+                <div v-if="!layouts.length" class="card p-10 text-center">
+                    <p class="text-zinc-600">No layouts yet.</p>
+                    <button type="button" class="mt-3 text-brand-600 hover:underline" @click="importSport">Import the 14 sport layouts</button>
+                </div>
+
+                <div v-else class="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+                    <Link
+                        v-for="layout in layouts"
+                        :key="layout.id"
+                        :href="route('layouts.edit', layout.id)"
+                        class="card group overflow-hidden transition hover:shadow"
+                        :class="{ 'opacity-60': !layout.active }"
+                    >
+                        <img
+                            :src="route('layouts.thumbnail', { layout: layout.id, v: layout.updated_at })"
+                            :alt="`${layout.name} preview`"
+                            loading="lazy"
+                            class="aspect-[4/5] w-full bg-zinc-200 object-cover"
+                        />
+                        <div class="p-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="truncate font-medium text-zinc-900">{{ layout.name }}</span>
+                                <span v-if="!layout.active" class="shrink-0 text-xs text-zinc-500">Off</span>
+                            </div>
+                            <p class="mt-1 line-clamp-2 text-xs text-zinc-500">{{ layout.description }}</p>
+                            <div class="mt-1 text-xs text-zinc-400">Used by {{ layout.rules_count }} rule{{ layout.rules_count === 1 ? '' : 's' }}</div>
+                        </div>
+                    </Link>
+                </div>
+            </div>
+        </div>
+    </AuthenticatedLayout>
+</template>

@@ -1,198 +1,168 @@
 <script setup>
-import { ref } from 'vue';
-import ApplicationLogo from '@/Components/ApplicationLogo.vue';
-import Dropdown from '@/Components/Dropdown.vue';
-import DropdownLink from '@/Components/DropdownLink.vue';
-import NavLink from '@/Components/NavLink.vue';
-import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
-import { Link } from '@inertiajs/vue3';
+import AppLogo from '@/Components/AppLogo.vue';
+import FlashMessages from '@/Components/FlashMessages.vue';
+import { Link, usePage } from '@inertiajs/vue3';
+import {
+    Instagram,
+    LayoutDashboard,
+    LayoutTemplate,
+    LogOut,
+    Menu,
+    Newspaper,
+    Plus,
+    Rss,
+    Send,
+    SlidersHorizontal,
+    X,
+} from 'lucide-vue-next';
+import { computed, ref, watch } from 'vue';
 
-const showingNavigationDropdown = ref(false);
+const page = usePage();
+const sidebarOpen = ref(false);
+
+const sidebar = computed(() => page.props.sidebar ?? { pending: 0, failed: 0, accounts: [] });
+const user = computed(() => page.props.auth.user);
+const initials = computed(() =>
+    (user.value?.name ?? '?')
+        .split(/\s+/)
+        .map((part) => part[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase(),
+);
+
+const nav = computed(() => [
+    { label: 'Overview', route: 'dashboard', match: 'dashboard', icon: LayoutDashboard },
+    { label: 'Post Queue', route: 'posts.index', match: 'posts.*', icon: Send, badge: sidebar.value.pending, alert: sidebar.value.failed },
+    { label: 'Feed Items', route: 'items.index', match: 'items.*', icon: Newspaper },
+    { label: 'RSS Feeds', route: 'feeds.index', match: 'feeds.*', icon: Rss },
+    { label: 'Rules', route: 'rules.index', match: 'rules.*', icon: SlidersHorizontal },
+    { label: 'Layouts', route: 'layouts.index', match: 'layouts.*', icon: LayoutTemplate },
+    { label: 'Instagram Accounts', route: 'accounts.index', match: 'accounts.*', icon: Instagram },
+]);
+
+// Close the mobile drawer after navigating.
+watch(() => page.url, () => (sidebarOpen.value = false));
 </script>
 
 <template>
-    <div>
-        <div class="min-h-screen bg-gray-100">
-            <nav
-                class="border-b border-gray-100 bg-white"
-            >
-                <!-- Primary Navigation Menu -->
-                <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                    <div class="flex h-16 justify-between">
-                        <div class="flex">
-                            <!-- Logo -->
-                            <div class="flex shrink-0 items-center">
-                                <Link :href="route('dashboard')">
-                                    <ApplicationLogo
-                                        class="block h-9 w-auto fill-current text-gray-800"
-                                    />
-                                </Link>
-                            </div>
-
-                            <!-- Navigation Links -->
-                            <div
-                                class="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex"
-                            >
-                                <NavLink
-                                    :href="route('dashboard')"
-                                    :active="route().current('dashboard')"
-                                >
-                                    Dashboard
-                                </NavLink>
-                            </div>
-                        </div>
-
-                        <div class="hidden sm:ms-6 sm:flex sm:items-center">
-                            <!-- Settings Dropdown -->
-                            <div class="relative ms-3">
-                                <Dropdown align="right" width="48">
-                                    <template #trigger>
-                                        <span class="inline-flex rounded-md">
-                                            <button
-                                                type="button"
-                                                class="inline-flex items-center rounded-md border border-transparent bg-white px-3 py-2 text-sm font-medium leading-4 text-gray-500 transition duration-150 ease-in-out hover:text-gray-700 focus:outline-none"
-                                            >
-                                                {{ $page.props.auth.user.name }}
-
-                                                <svg
-                                                    class="-me-0.5 ms-2 h-4 w-4"
-                                                    xmlns="http://www.w3.org/2000/svg"
-                                                    viewBox="0 0 20 20"
-                                                    fill="currentColor"
-                                                >
-                                                    <path
-                                                        fill-rule="evenodd"
-                                                        d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
-                                                        clip-rule="evenodd"
-                                                    />
-                                                </svg>
-                                            </button>
-                                        </span>
-                                    </template>
-
-                                    <template #content>
-                                        <DropdownLink
-                                            :href="route('profile.edit')"
-                                        >
-                                            Profile
-                                        </DropdownLink>
-                                        <DropdownLink
-                                            :href="route('logout')"
-                                            method="post"
-                                            as="button"
-                                        >
-                                            Log Out
-                                        </DropdownLink>
-                                    </template>
-                                </Dropdown>
-                            </div>
-                        </div>
-
-                        <!-- Hamburger -->
-                        <div class="-me-2 flex items-center sm:hidden">
-                            <button
-                                @click="
-                                    showingNavigationDropdown =
-                                        !showingNavigationDropdown
-                                "
-                                class="inline-flex items-center justify-center rounded-md p-2 text-gray-400 transition duration-150 ease-in-out hover:bg-gray-100 hover:text-gray-500 focus:bg-gray-100 focus:text-gray-500 focus:outline-none"
-                            >
-                                <svg
-                                    class="h-6 w-6"
-                                    stroke="currentColor"
-                                    fill="none"
-                                    viewBox="0 0 24 24"
-                                >
-                                    <path
-                                        :class="{
-                                            hidden: showingNavigationDropdown,
-                                            'inline-flex':
-                                                !showingNavigationDropdown,
-                                        }"
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M4 6h16M4 12h16M4 18h16"
-                                    />
-                                    <path
-                                        :class="{
-                                            hidden: !showingNavigationDropdown,
-                                            'inline-flex':
-                                                showingNavigationDropdown,
-                                        }"
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M6 18L18 6M6 6l12 12"
-                                    />
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Responsive Navigation Menu -->
-                <div
-                    :class="{
-                        block: showingNavigationDropdown,
-                        hidden: !showingNavigationDropdown,
-                    }"
-                    class="sm:hidden"
-                >
-                    <div class="space-y-1 pb-3 pt-2">
-                        <ResponsiveNavLink
-                            :href="route('dashboard')"
-                            :active="route().current('dashboard')"
-                        >
-                            Dashboard
-                        </ResponsiveNavLink>
-                    </div>
-
-                    <!-- Responsive Settings Options -->
-                    <div
-                        class="border-t border-gray-200 pb-1 pt-4"
-                    >
-                        <div class="px-4">
-                            <div
-                                class="text-base font-medium text-gray-800"
-                            >
-                                {{ $page.props.auth.user.name }}
-                            </div>
-                            <div class="text-sm font-medium text-gray-500">
-                                {{ $page.props.auth.user.email }}
-                            </div>
-                        </div>
-
-                        <div class="mt-3 space-y-1">
-                            <ResponsiveNavLink :href="route('profile.edit')">
-                                Profile
-                            </ResponsiveNavLink>
-                            <ResponsiveNavLink
-                                :href="route('logout')"
-                                method="post"
-                                as="button"
-                            >
-                                Log Out
-                            </ResponsiveNavLink>
-                        </div>
-                    </div>
-                </div>
-            </nav>
-
-            <!-- Page Heading -->
-            <header
-                class="bg-white shadow"
-                v-if="$slots.header"
-            >
-                <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-                    <slot name="header" />
-                </div>
-            </header>
-
-            <!-- Page Content -->
-            <main>
-                <slot />
-            </main>
+    <div class="flex min-h-screen flex-col bg-canvas lg:flex-row">
+        <!-- Mobile top bar -->
+        <div class="sticky top-0 z-30 flex items-center justify-between border-b border-zinc-200 bg-white px-4 py-3.5 lg:hidden">
+            <Link :href="route('dashboard')" class="flex items-center gap-2.5">
+                <AppLogo size="sm" />
+                <span class="font-display font-bold text-zinc-950">{{ $page.props.appName }}</span>
+            </Link>
+            <div class="flex items-center gap-2">
+                <Link :href="route('posts.index')" class="flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-bold text-white">
+                    <Send class="h-3.5 w-3.5" /> Queue
+                    <span v-if="sidebar.pending" class="rounded bg-white/25 px-1 tabular-nums">{{ sidebar.pending }}</span>
+                </Link>
+                <button type="button" class="rounded-lg bg-zinc-100 p-2 text-zinc-700" aria-label="Open menu" @click="sidebarOpen = true">
+                    <Menu class="h-5 w-5" />
+                </button>
+            </div>
         </div>
+
+        <!-- Drawer backdrop (mobile) -->
+        <Transition enter-active-class="transition-opacity duration-200" enter-from-class="opacity-0" leave-active-class="transition-opacity duration-200" leave-to-class="opacity-0">
+            <div v-if="sidebarOpen" class="fixed inset-0 z-40 bg-zinc-950/40 lg:hidden" @click="sidebarOpen = false" />
+        </Transition>
+
+        <!-- Sidebar -->
+        <aside
+            class="fixed inset-y-0 left-0 z-50 flex w-72 flex-col justify-between border-r border-zinc-200 bg-white transition-transform duration-200 ease-in-out lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-64 lg:translate-x-0"
+            :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
+        >
+            <div class="overflow-y-auto p-5">
+                <div class="mb-6 flex items-center justify-between">
+                    <Link :href="route('dashboard')" class="flex items-center gap-2.5">
+                        <AppLogo />
+                        <span>
+                            <span class="block font-display text-base font-extrabold leading-none text-zinc-950">{{ $page.props.appName }}</span>
+                            <span class="text-[11px] font-medium text-zinc-500">RSS → Instagram</span>
+                        </span>
+                    </Link>
+                    <button type="button" class="rounded-lg p-1.5 text-zinc-400 hover:text-zinc-900 lg:hidden" aria-label="Close menu" @click="sidebarOpen = false">
+                        <X class="h-5 w-5" />
+                    </button>
+                </div>
+
+                <Link :href="route('rules.create')" class="btn-primary mb-6 w-full py-2.5 text-sm">
+                    <Plus class="h-4 w-4" />
+                    New Auto-Post Rule
+                </Link>
+
+                <nav class="space-y-1" aria-label="Main">
+                    <Link
+                        v-for="item in nav"
+                        :key="item.route"
+                        :href="route(item.route)"
+                        class="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm transition-all"
+                        :class="route().current(item.match) ? 'bg-zinc-100 font-semibold text-zinc-950' : 'font-medium text-zinc-600 hover:bg-zinc-50 hover:text-zinc-950'"
+                        :aria-current="route().current(item.match) ? 'page' : undefined"
+                    >
+                        <span class="flex items-center gap-3">
+                            <component :is="item.icon" class="h-4 w-4" aria-hidden="true" />
+                            {{ item.label }}
+                        </span>
+                        <span class="flex items-center gap-1">
+                            <span v-if="item.alert" class="rounded-md border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-rose-700" :title="`${item.alert} failed`">{{ item.alert }}</span>
+                            <span v-if="item.badge" class="rounded-md border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-[11px] font-bold tabular-nums text-zinc-800" :title="`${item.badge} need approval`">{{ item.badge }}</span>
+                        </span>
+                    </Link>
+                </nav>
+
+                <div class="mt-8 border-t border-zinc-200/80 pt-6">
+                    <p class="eyebrow mb-3 px-2">Instagram Profiles</p>
+                    <div class="space-y-2 px-2 text-xs">
+                        <Link
+                            v-for="account in sidebar.accounts"
+                            :key="account.id"
+                            :href="route('accounts.edit', account.id)"
+                            class="flex items-center justify-between py-1 text-zinc-700 hover:text-zinc-950"
+                        >
+                            <span class="truncate font-medium">{{ account.username ? '@' + account.username : account.name }}</span>
+                            <span class="h-2 w-2 shrink-0 rounded-full" :class="account.active ? 'bg-emerald-500' : 'bg-zinc-300'" :title="account.active ? 'Active' : 'Off'" />
+                        </Link>
+                        <Link v-if="!sidebar.accounts.length" :href="route('accounts.create')" class="block py-1 font-semibold text-brand-600 hover:text-brand-700">
+                            Connect an account →
+                        </Link>
+                    </div>
+                </div>
+            </div>
+
+            <div class="border-t border-zinc-200 bg-zinc-50/70 p-4">
+                <div class="flex items-center justify-between gap-2">
+                    <Link :href="route('profile.edit')" class="flex min-w-0 items-center gap-2.5">
+                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-xs font-bold text-white">{{ initials }}</span>
+                        <span class="min-w-0">
+                            <span class="block truncate text-xs font-bold text-zinc-900">{{ user.name }}</span>
+                            <span class="block truncate text-[11px] text-zinc-500">{{ user.email }}</span>
+                        </span>
+                    </Link>
+                    <Link
+                        :href="route('logout')"
+                        method="post"
+                        as="button"
+                        class="rounded-lg p-2 text-zinc-400 transition-colors hover:bg-zinc-200/60 hover:text-rose-600"
+                        title="Log out"
+                        aria-label="Log out"
+                    >
+                        <LogOut class="h-4 w-4" />
+                    </Link>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Workspace -->
+        <main class="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6 lg:p-8">
+            <header v-if="$slots.header" class="mb-6 border-b border-zinc-200 pb-6">
+                <slot name="header" />
+            </header>
+            <slot />
+        </main>
+
+        <FlashMessages />
     </div>
 </template>

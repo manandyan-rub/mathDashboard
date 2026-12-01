@@ -1,0 +1,131 @@
+<script setup>
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import Field from '@/Components/Field.vue';
+import PageHeader from '@/Components/PageHeader.vue';
+import Toggle from '@/Components/Toggle.vue';
+import { Head, router, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
+
+const props = defineProps({
+    rule: Object,
+    feeds: Array,
+    accounts: Array,
+    layouts: Array,
+    defaultCaption: String,
+    placeholders: Array,
+});
+
+const form = useForm({
+    name: props.rule?.name ?? '',
+    feed_id: props.rule?.feed_id ?? props.feeds[0]?.id ?? '',
+    instagram_account_id: props.rule?.instagram_account_id ?? props.accounts[0]?.id ?? '',
+    layout_id: props.rule?.layout_id ?? props.layouts[0]?.id ?? '',
+    auto_publish: props.rule?.auto_publish ?? false,
+    caption_template: props.rule?.caption_template ?? props.defaultCaption,
+    hashtags: props.rule?.hashtags ?? '',
+    active: props.rule?.active ?? true,
+});
+
+const caption = ref(null);
+function insert(token) {
+    const el = caption.value;
+    const start = el?.selectionStart ?? form.caption_template.length;
+    const end = el?.selectionEnd ?? start;
+    form.caption_template = form.caption_template.slice(0, start) + token + form.caption_template.slice(end);
+    requestAnimationFrame(() => {
+        el?.focus();
+        el?.setSelectionRange(start + token.length, start + token.length);
+    });
+}
+
+function submit() {
+    if (props.rule) {
+        form.put(route('rules.update', props.rule.id));
+    } else {
+        form.post(route('rules.store'));
+    }
+}
+
+function destroy() {
+    if (confirm(`Delete rule "${props.rule.name}"? Existing posts are kept.`)) {
+        router.delete(route('rules.destroy', props.rule.id));
+    }
+}
+</script>
+
+<template>
+    <Head :title="rule ? rule.name : 'New rule'" />
+
+    <AuthenticatedLayout>
+        <template #header>
+            <PageHeader :title="rule ? rule.name : 'New rule'" />
+        </template>
+
+        <div>
+            <div class="max-w-3xl">
+                <form class="card space-y-5 p-6" @submit.prevent="submit">
+                    <Field label="Name" id="name" :error="form.errors.name">
+                        <input id="name" v-model="form.name" type="text" class="input" placeholder="News.am → @mybrand" required />
+                    </Field>
+
+                    <div class="grid gap-4 sm:grid-cols-3">
+                        <Field label="When this feed has a new item" id="feed_id" :error="form.errors.feed_id">
+                            <select id="feed_id" v-model="form.feed_id" class="input">
+                                <option v-for="feed in feeds" :key="feed.id" :value="feed.id">{{ feed.name }}</option>
+                            </select>
+                        </Field>
+                        <Field label="draw it with layout" id="layout_id" :error="form.errors.layout_id">
+                            <select id="layout_id" v-model="form.layout_id" class="input">
+                                <option v-for="layout in layouts" :key="layout.id" :value="layout.id">{{ layout.name }}</option>
+                            </select>
+                        </Field>
+                        <Field label="and post it to" id="instagram_account_id" :error="form.errors.instagram_account_id">
+                            <select id="instagram_account_id" v-model="form.instagram_account_id" class="input">
+                                <option v-for="account in accounts" :key="account.id" :value="account.id">
+                                    {{ account.name }}{{ account.username ? ` (@${account.username})` : '' }}
+                                </option>
+                            </select>
+                        </Field>
+                    </div>
+
+                    <p v-if="layouts.find((l) => l.id === form.layout_id)?.description" class="-mt-2 rounded-xl bg-zinc-50 p-3 text-xs text-zinc-600">
+                        {{ layouts.find((l) => l.id === form.layout_id).description }}
+                    </p>
+
+                    <Field label="Caption" id="caption_template" :error="form.errors.caption_template" hint="Instagram allows 2,200 characters; longer captions are cut. Links in captions are not clickable.">
+                        <div class="mb-2 flex flex-wrap gap-1">
+                            <button
+                                v-for="token in placeholders"
+                                :key="token"
+                                type="button"
+                                class="rounded border border-zinc-300 bg-zinc-50 px-2 py-0.5 font-mono text-xs text-zinc-700 hover:bg-zinc-100"
+                                @click="insert(token)"
+                            >
+                                {{ token }}
+                            </button>
+                        </div>
+                        <textarea id="caption_template" ref="caption" v-model="form.caption_template" rows="7" class="input font-mono text-sm" required />
+                    </Field>
+
+                    <Field label="Hashtags" id="hashtags" :error="form.errors.hashtags" hint="Separated by spaces or commas; the # is optional. Instagram allows up to 30.">
+                        <input id="hashtags" v-model="form.hashtags" type="text" class="input" placeholder="news armenia yerevan" />
+                    </Field>
+
+                    <div class="space-y-3 rounded-xl border border-zinc-200/80 bg-zinc-50 p-4">
+                        <Toggle
+                            v-model="form.auto_publish"
+                            label="Publish automatically"
+                            hint="Off: new posts wait on the Posts page for you to approve them. On: they go to Instagram straight away."
+                        />
+                        <Toggle v-model="form.active" label="Active" />
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-3 border-t border-zinc-100 pt-5">
+                        <button type="submit" class="btn-primary" :disabled="form.processing">{{ rule ? 'Save' : 'Create rule' }}</button>
+                        <button v-if="rule" type="button" class="btn-danger ms-auto" @click="destroy">Delete</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </AuthenticatedLayout>
+</template>

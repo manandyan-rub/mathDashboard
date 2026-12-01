@@ -1,58 +1,45 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# RSS to Instagram
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A standalone Laravel 13 + Vue 3 (Inertia) app that reads RSS/Atom feeds from any website and turns new articles into Instagram posts. It is based on the cmsfly `cmsfly-rss-reader` and `cmsfly-postable` packages, without the CMS.
 
-## About Laravel
+**How it works:** a **feed** gets a new item → a **rule** draws the image with a **layout** and writes the caption → the post waits for approval (or publishes automatically) → it is published to an **Instagram account** through the Graph API.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Features
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- **Feeds:** RSS 2.0, RSS 1.0 and Atom. Optional CSS selectors scrape the full article text and main photo from the page; without them the app uses the feed image or the page's `og:image`. Feeds are checked every 10 minutes. The first check only records existing items, so adding a feed doesn't flood Instagram.
+- **Layouts:** HTML slide templates in the cmsfly-postable format (`:title`, `:body`, `:brand`, `src=":image"`, `{{image}}`, `{{no-image}}`, `{{body}}`, `{{overlay}}`, `{{no-overlay}}`). Headless Chrome renders them at 468×585 and saves a 1080×1350 JPEG. The 14 sport layouts from cmsfly-playground are included ("Import sport layouts", or `php artisan db:seed --class=SportLayoutSeeder`). Fonts are bundled (Noto Sans and Noto Sans Armenian, mapped to `Google Sans`).
+- **Rules:** feed → layout → account, with a caption template (`{title}`, `{summary}`, `{url}`, `{feed}`, `{hashtags}`), hashtags, and auto-publish on or off.
+- **Posts:** approve, edit the caption and the text on the image, redraw with another layout, retry failures, and see the Instagram link once published.
+- **Accounts:** test the connection, see token expiry, extend tokens (needs the Facebook app ID and secret).
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Requirements
 
-## Learning Laravel
+- PHP 8.3+ with GD, Composer, Node 20+
+- Google Chrome or Chromium (for drawing images); set `CHROME_PATH` if it isn't on the PATH
+- An Instagram **Business or Creator** account linked to a Facebook Page, and a Meta app with `instagram_basic`, `instagram_content_publish` and `pages_show_list`
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Setup
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+composer install && npm install
+cp .env.example .env && php artisan key:generate
+php artisan migrate --seed        # creates test@example.com / password and the sport layouts
+php artisan storage:link
+npm run build
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Run the app, the queue worker and the scheduler (`composer run dev` starts the server, queue and Vite together):
 
-## Contributing
+```bash
+php artisan serve
+php artisan queue:work
+php artisan schedule:work         # in production: cron `* * * * * php artisan schedule:run`
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Useful commands: `php artisan feeds:fetch [feed-id]` and `php artisan instagram:refresh-tokens`.
 
-## Code of Conduct
+## Going live
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Instagram downloads each image from its URL, so `APP_URL` must be a public **https** domain (or use a public S3 disk via `INSTAGRAM_IMAGE_DISK`). Publishing from `localhost` fails with an image download error.
 
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Limits: about 100 API posts per account per 24 hours (the app stops at `INSTAGRAM_DAILY_LIMIT` and retries hourly), captions up to 2,200 characters, up to 30 hashtags. Links in captions are not clickable.
