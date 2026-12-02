@@ -48,6 +48,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/posts/custom', [CustomPostController::class, 'create'])->name('posts.custom');
     Route::post('/posts/custom', [CustomPostController::class, 'store'])->name('posts.custom.store');
     Route::get('/posts', [PostController::class, 'index'])->name('posts.index');
+    Route::get('/posts/{post}/studio', [PostController::class, 'studio'])->name('posts.studio');
+    Route::post('/posts/{post}/photos', [PostController::class, 'uploadPhoto'])->name('posts.photos.store');
     Route::patch('/posts/{post}', [PostController::class, 'update'])->name('posts.update');
     Route::post('/posts/{post}/publish', [PostController::class, 'publish'])->name('posts.publish');
     Route::post('/posts/{post}/regenerate', [PostController::class, 'regenerate'])->name('posts.regenerate');

@@ -12,32 +12,8 @@ class SlideRendererTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const TEMPLATE = '<div style="text-transform:uppercase">'
-        .'{{no-image}}<i>none</i>{{/no-image}}'
-        .'{{image}}{{overlay}}<img src=":image" class="bw">{{/overlay}}{{no-overlay}}<img src=":image" class="color">{{/no-overlay}}{{/image}}'
-        .'<span>:brand</span><h2 contenteditable="true">:title</h2>{{body}}<p>:body</p>{{/body}}</div>';
 
-    public function test_fill_toggles_blocks_and_escapes_text(): void
-    {
-        $html = (new SlideRenderer)->fill(self::TEMPLATE, 'Ա<b>և</b>', null, 'data:image/png;base64,AA', 'Brand & Co', true);
 
-        $this->assertStringContainsString('<img src="data:image/png;base64,AA" class="bw">', $html);
-        $this->assertStringNotContainsString('class="color"', $html);
-        $this->assertStringNotContainsString('none', $html);
-        $this->assertStringNotContainsString('<p>', $html, 'body block removed when there is no body');
-        $this->assertStringContainsString('<h2>Ա&lt;b&gt;եվ&lt;/b&gt;</h2>', $html, 'escaped, և spelled եվ, contenteditable dropped');
-        $this->assertStringContainsString('Brand &amp; Co', $html);
-        $this->assertStringNotContainsString('{{', $html);
-    }
-
-    public function test_fill_without_image_uses_the_placeholder_block(): void
-    {
-        $html = (new SlideRenderer)->fill(self::TEMPLATE, 'T', 'Body', null, '', false);
-
-        $this->assertStringContainsString('<i>none</i>', $html);
-        $this->assertStringNotContainsString('<img', $html);
-        $this->assertStringContainsString('<p>Body</p>', $html);
-    }
 
     public function test_every_sport_layout_renders_with_chrome(): void
     {

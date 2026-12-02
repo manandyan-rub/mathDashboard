@@ -27,4 +27,25 @@ class FeedItem extends Model
     {
         return $this->hasMany(Post::class);
     }
+
+    /**
+     * Photos that can go on slides: the main photo, every photo of the post
+     * (Telegram albums) and photos inside the article text.
+     *
+     * @return list<string>
+     */
+    public function availablePhotos(int $limit = 12): array
+    {
+        $urls = [$this->image_url, ...($this->photos ?? [])];
+
+        preg_match_all('/<img\b[^>]*\b(?:data-src|src)=["\']([^"\']+)["\']/i', (string) $this->body, $m);
+        foreach ($m[1] as $src) {
+            $url = \App\Services\ImageUrlUpgrader::upgrade(\App\Services\UrlResolver::resolve($this->url, html_entity_decode($src)));
+            if (preg_match('#^https?://#i', $url) && ! preg_match('#\.(svg|gif)(\?|$)|logo|icon|avatar|sprite|pixel#i', $url)) {
+                $urls[] = $url;
+            }
+        }
+
+        return array_slice(array_values(array_unique(array_filter($urls))), 0, $limit);
+    }
 }

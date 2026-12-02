@@ -86,6 +86,6 @@ class FeedItemController extends Controller
             ? ($slides > 1 ? "AI made a {$slides}-slide carousel" : 'AI made a single-image post')
             : 'Post created';
 
-        return to_route('posts.index')->with('success', "{$what}. Review it and publish when ready.");
+        return to_route('posts.studio', $post)->with('success', "{$what}. Fine-tune it here, then publish.");
     }
 }

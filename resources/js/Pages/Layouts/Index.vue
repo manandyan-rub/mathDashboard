@@ -1,10 +1,17 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/PageHeader.vue';
+import ScaledSlide from '@/Components/studio/ScaledSlide.vue';
+import { renderSlideHtml } from '@/lib/slide-engine';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
-defineProps({ layouts: Array });
+const props = defineProps({ layouts: Array, sampleTitle: String, sampleBody: String });
+
+// Drawn live in the browser with sample content — no waiting for thumbnails.
+const SAMPLE_PHOTO = 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=1080&q=80';
+const html = (layout) =>
+    renderSlideHtml(layout.template, { title: props.sampleTitle, body: props.sampleBody, brand: 'Sport.am', image: SAMPLE_PHOTO, grayscale: layout.grayscale });
 
 const importing = ref(false);
 function importSport() {
@@ -41,12 +48,9 @@ function importSport() {
                         class="card group overflow-hidden transition hover:shadow"
                         :class="{ 'opacity-60': !layout.active }"
                     >
-                        <img
-                            :src="route('layouts.thumbnail', { layout: layout.id, v: layout.updated_at })"
-                            :alt="`${layout.name} preview`"
-                            loading="lazy"
-                            class="aspect-[4/5] w-full bg-zinc-200 object-cover"
-                        />
+                        <ScaledSlide class="pointer-events-none bg-zinc-200" :aria-label="`${layout.name} preview`">
+                            <div class="h-full w-full" v-html="html(layout)" />
+                        </ScaledSlide>
                         <div class="p-3">
                             <div class="flex items-center justify-between gap-2">
                                 <span class="truncate font-medium text-zinc-900">{{ layout.name }}</span>

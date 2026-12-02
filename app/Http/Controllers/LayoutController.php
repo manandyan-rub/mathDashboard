@@ -21,7 +21,8 @@ class LayoutController extends Controller
     public function index(): Response
     {
         return Inertia::render('Layouts/Index', [
-            'layouts' => Layout::withCount('rules')->orderBy('name')->get(['id', 'name', 'slug', 'description', 'grayscale', 'active', 'updated_at']),
+            'layouts' => Layout::withCount('rules')->orderBy('name')->get(['id', 'name', 'slug', 'description', 'template', 'grayscale', 'active', 'updated_at']),
+            ...$this->samples(),
         ]);
     }
 

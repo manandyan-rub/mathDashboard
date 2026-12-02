@@ -173,6 +173,7 @@ class PostFactory
                     imageUrl: $slide['image_url'] ?? null,
                     brand: $brand,
                     grayscale: $layout->grayscale,
+                    options: (array) ($slide['options'] ?? []),
                 );
 
                 $path = 'posts/'.$post->id.'-'.($i + 1).'-'.Str::random(8).'.jpg';

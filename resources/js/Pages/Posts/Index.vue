@@ -231,7 +231,10 @@ onBeforeUnmount(() => clearInterval(poll));
                                 <button type="button" class="btn-primary" :disabled="busy === post.id" @click="act('posts.publish', post, {}, 'Queuing…')">
                                     <Send class="h-3.5 w-3.5" /> {{ post.status === 'failed' ? 'Retry' : 'Publish' }}
                                 </button>
-                                <button type="button" class="btn-secondary" :disabled="busy === post.id" @click="editing = post">
+                                <Link v-if="post.media_type !== 'video'" :href="route('posts.studio', post.id)" class="btn-secondary">
+                                    <Pencil class="h-3.5 w-3.5" /> Open studio
+                                </Link>
+                                <button v-else type="button" class="btn-secondary" :disabled="busy === post.id" @click="editing = post">
                                     <Pencil class="h-3.5 w-3.5" /> Edit
                                 </button>
                                 <button

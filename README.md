@@ -84,11 +84,20 @@ After signing in you get a sidebar with these pages:
 - **Overview** — numbers that matter: posts waiting for approval, published in the last 30 days, new articles in the last 24 hours, failed posts. Your feeds (items, new today, active rules, last check or error), your accounts (with a warning when a login is about to expire), and the posts waiting for approval.
 - **Post Queue** — every post as a card that shows the image exactly as it will be posted. Carousels have arrows and dots; videos play right on the card. Filters: *Needs approval · Queued · Published · Failed · All*. Per post:
   - **Publish** / **Retry**
-  - **Edit** — slide editor: per slide the layout (pick from previews), title, second text and photo; add, reorder or remove slides (up to 10); edit the caption. For videos, the caption only.
+  - **Open studio** — the full-page **Post Studio** (see below). For videos: **Edit** changes the caption.
   - **Layout · change** — redraw every slide with another layout.
   - **Ask AI** — let OpenAI redesign the post (single or carousel).
   - **Delete** — with an option to also delete it from Instagram.
   - **View on Instagram / TikTok** once published.
+- **Post Studio** — the editor for photo and carousel posts, in the spirit of cmsfly-postable:
+  - a **filmstrip** of slides: drag to reorder, duplicate, delete, **Add** (up to 10);
+  - a **large live slide**: click the **title**, the **second text** or the **brand** to edit them right on the slide; click the **photo** to pick another (article photos, upload, or a web address); **drag** the photo to move it;
+  - a **toolbar** per slide: Photo, B&W, show/hide Title and Text, title and text size, photo zoom, reset;
+  - a **layout gallery** that draws every layout with *this slide's* content, so you choose by seeing the result;
+  - the **caption** with hashtag chips and the source article for reference;
+  - a live **phone preview** for Instagram or TikTok;
+  - **Generate with AI**, **Save**, **Save & publish**. Unsaved changes are flagged and you're warned before leaving.
+  Everything you see is drawn by the same engine (`resources/js/lib/slide-engine.js`) that headless Chrome uses for the final image, so the posted image matches the studio exactly.
 - **Custom Post** — paste a video link, pick accounts, write the caption → Reel and/or TikTok video.
 - **Feed Items** — everything read from your feeds, searchable and filterable. The **⋯** menu on each item offers **Create with AI** (AI decides photo or carousel) and **Create post** (one photo with the rule's layout), for each account that has a rule for that feed.
 - **RSS Feeds** — add RSS/Atom feeds or Telegram channels, **Test feed** (shows the first items exactly as the app reads them, with the photos it found), set CSS selectors, **Check now**.
@@ -356,7 +365,7 @@ Minimal example:
 </div>
 ```
 
-The layout editor shows a live preview as you type, and lets you try your own headline, text, photo URL and brand. Write a clear **"When to use it"** description — the AI relies on it.
+The layout editor shows a live preview, drawn in the browser as you type the HTML. Click the sample title, text or brand on it to try your own words; switch the photo, B&W, title and text on and off. Write a clear **"When to use it"** description — the AI relies on it.
 
 ---
 

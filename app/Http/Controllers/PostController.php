@@ -72,18 +72,33 @@ class PostController extends Controller
             'caption' => ['required', 'string', 'max:'.config('instagram.caption_max_length')],
             'slides' => ['required', 'array', 'min:1', 'max:'.Post::MAX_SLIDES],
             'slides.*.layout_id' => ['required', Rule::exists('layouts', 'id')],
-            'slides.*.title' => ['required', 'string', 'max:500'],
+            'slides.*.title' => ['nullable', 'string', 'max:500'],
             'slides.*.body' => ['nullable', 'string', 'max:2000'],
-            'slides.*.image_url' => ['nullable', 'url', 'max:2048'],
+            // A web address, or a photo uploaded in the app (/storage/...).
+            'slides.*.image_url' => ['nullable', 'string', 'max:2048', 'regex:#^(https?://|/storage/)#i'],
+            'slides.*.options' => ['nullable', 'array'],
+            'slides.*.options.overlay' => ['nullable', 'boolean'],
+            'slides.*.options.show_title' => ['nullable', 'boolean'],
+            'slides.*.options.show_body' => ['nullable', 'boolean'],
+            'slides.*.options.title_size' => ['nullable', 'integer', 'between:10,80'],
+            'slides.*.options.body_size' => ['nullable', 'integer', 'between:8,48'],
+            'slides.*.options.image_x' => ['nullable', 'numeric', 'between:0,100'],
+            'slides.*.options.image_y' => ['nullable', 'numeric', 'between:0,100'],
+            'slides.*.options.image_zoom' => ['nullable', 'integer', 'between:100,250'],
+            'slides.*.options.brand' => ['nullable', 'string', 'max:40'],
         ], [
-            'slides.*.title.required' => 'Every slide needs a title.',
+            'slides.*.image_url.regex' => 'A slide photo must be a web address or an uploaded photo.',
         ]);
 
         $slides = array_map(fn (array $s) => [
             'layout_id' => (int) $s['layout_id'],
-            'title' => $s['title'],
+            'title' => (string) ($s['title'] ?? ''),
             'body' => $s['body'] ?? null,
             'image_url' => $s['image_url'] ?? null,
+            'options' => array_filter(
+                array_intersect_key((array) ($s['options'] ?? []), array_flip(['overlay', 'show_title', 'show_body', 'title_size', 'body_size', 'image_x', 'image_y', 'image_zoom', 'brand'])),
+                fn ($v) => $v !== null,
+            ),
         ], array_values($data['slides']));
 
         $slidesChanged = $slides != ($post->slides ?? []);
@@ -95,6 +110,10 @@ class PostController extends Controller
 
         if ($slidesChanged && $post->status === PostStatus::Failed) {
             $post->update(['status' => PostStatus::Pending]);
+        }
+
+        if ($request->boolean('publish')) {
+            return $this->publish($post->fresh(), $factory);
         }
 
         return back()->with('success', $slidesChanged ? 'Saved and redrawn.' : 'Caption saved.');
@@ -177,6 +196,41 @@ class PostController extends Controller
         $count = count($post->images ?? []);
 
         return back()->with('success', $count > 1 ? "AI made a {$count}-slide carousel." : 'AI made a single-image post.');
+    }
+
+    /** Full-page editor for image posts (single photo or carousel). */
+    public function studio(Post $post, AiPostDesigner $designer): Response|RedirectResponse
+    {
+        if ($post->isVideo()) {
+            return to_route('posts.index');
+        }
+
+        $post->load(['feedItem.feed:id,name,type,locale', 'instagramAccount:id,platform,name,username,brand', 'layout:id,name']);
+        $item = $post->feedItem;
+
+        $photos = array_values(array_unique(array_filter([
+            ...($item?->availablePhotos() ?? []),
+            ...array_column($post->slides ?? [], 'image_url'),
+        ])));
+
+        return Inertia::render('Posts/Studio', [
+            'post' => $post,
+            'layouts' => Layout::active()->orderBy('name')->get(['id', 'name', 'slug', 'description', 'template', 'grayscale']),
+            'photos' => $photos,
+            'brand' => $post->instagramAccount?->brand ?: ($item?->feed?->name ?? ''),
+            'aiAvailable' => $designer->available() && $post->feed_item_id,
+            'editable' => $post->status->isEditable(),
+        ]);
+    }
+
+    /** Photos uploaded in the studio, to use on slides. */
+    public function uploadPhoto(Request $request, Post $post): \Illuminate\Http\JsonResponse
+    {
+        $request->validate(['photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:15360']]);
+
+        $path = $request->file('photo')->store('posts/uploads', 'public');
+
+        return response()->json(['url' => '/storage/'.$path]);
     }
 
     public function destroy(Request $request, Post $post, InstagramPublisher $publisher): RedirectResponse

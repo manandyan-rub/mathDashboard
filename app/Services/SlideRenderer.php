@@ -42,50 +42,36 @@ class SlideRenderer
         ?string $imageUrl = null,
         string $brand = '',
         bool $grayscale = true,
+        array $options = [],
     ): string {
         $image = $imageUrl ? $this->imageDataUri($imageUrl) : null;
-        $html = $this->document($this->fill($template, $title, $body, $image, $brand, $grayscale));
 
-        return $this->screenshot($html);
+        return $this->screenshot($this->document($template, [
+            'title' => $title,
+            'body' => $body,
+            'brand' => $brand,
+            'image' => $image,
+            'grayscale' => $grayscale,
+            'options' => (object) $options,
+            'editable' => false,
+        ]));
     }
 
-    /** Applies the placeholders and conditional blocks. */
-    public function fill(string $template, string $title, ?string $body, ?string $image, string $brand, bool $grayscale): string
-    {
-        $markup = $this->section($template, 'body', $body !== null && $body !== '');
-        $markup = $this->section($markup, 'image', (bool) $image);
-        $markup = $this->section($markup, 'no-image', ! $image);
-        $markup = $this->section($markup, 'overlay', $image && $grayscale);
-        $markup = $this->section($markup, 'no-overlay', $image && ! $grayscale);
-
-        // Armenian "և" has no capital form; cmsfly spells it "եվ" in uppercase titles.
-        if (str_contains($markup, 'text-transform:uppercase')) {
-            $title = str_replace('և', 'եվ', $title);
-        }
-
-        $markup = preg_replace('/\scontenteditable="[^"]*"/', '', $markup);
-        $markup = str_replace('src=":image"', 'src="'.e((string) $image).'"', $markup);
-
-        return strtr($markup, [
-            ':title' => e($title),
-            ':body' => e((string) $body),
-            ':brand' => e($brand),
-        ]);
-    }
-
-    private function section(string $markup, string $name, bool $show): string
-    {
-        $quoted = preg_quote($name, '/');
-
-        return preg_replace("/{{{$quoted}}}([\\s\\S]*?){{\\/{$quoted}}}/", $show ? '$1' : '', $markup);
-    }
-
-    private function document(string $slide): string
+    /**
+     * The page Chrome screenshots. It runs resources/js/lib/slide-engine.js —
+     * the same code the Post Studio uses — so the posted image matches what
+     * was seen while editing.
+     */
+    private function document(string $template, array $data): string
     {
         $latin = 'file://'.resource_path('fonts/NotoSans.ttf');
         $armenian = 'file://'.resource_path('fonts/NotoSansArmenian.ttf');
         $w = self::SLIDE_WIDTH;
         $h = self::SLIDE_HEIGHT;
+        $engine = File::get(resource_path('js/lib/slide-engine.js'));
+        $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
+        $templateJson = json_encode($template, $flags);
+        $dataJson = json_encode($data, $flags);
 
         // Layouts ask for 'Google Sans'; map it to the bundled Noto fonts so
         // rendering is the same on every server, Armenian included.
@@ -98,7 +84,12 @@ class SlideRenderer
 html, body { margin: 0; padding: 0; width: {$w}px; height: {$h}px; overflow: hidden; background: #000; }
 .slide { position: relative; width: {$w}px; height: {$h}px; overflow: hidden; }
 </style></head>
-<body><div class="slide">{$slide}</div></body></html>
+<body><div class="slide" id="slide"></div>
+<script type="module">
+{$engine}
+document.getElementById('slide').innerHTML = renderSlideHtml({$templateJson}, {$dataJson});
+</script>
+</body></html>
 HTML;
     }
 
@@ -157,6 +148,21 @@ HTML;
      */
     private function imageDataUri(string $url): ?string
     {
+        // Photos uploaded in the app (/storage/... or APP_URL/storage/...): read from disk.
+        $appStorage = rtrim(config('app.url'), '/').'/storage/';
+        if (str_starts_with($url, '/storage/') || str_starts_with($url, $appStorage)) {
+            $path = ltrim(preg_replace('#^(?:'.preg_quote($appStorage, '#').'|/storage/)#', '', strtok($url, '?')), '/');
+            $disk = \Illuminate\Support\Facades\Storage::disk('public');
+            if (! str_contains($path, '..') && $disk->exists($path)) {
+                $bytes = $disk->get($path);
+                $info = @getimagesizefromstring($bytes);
+
+                return $info ? 'data:'.$info['mime'].';base64,'.base64_encode($bytes) : null;
+            }
+
+            return null;
+        }
+
         try {
             $response = Http::withUserAgent(FeedReader::USER_AGENT)->timeout(20)->get($url);
             $bytes = $response->successful() ? $response->body() : '';

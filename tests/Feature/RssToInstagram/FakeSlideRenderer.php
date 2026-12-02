@@ -10,7 +10,7 @@ class FakeSlideRenderer extends SlideRenderer
     /** @var list<array<string, mixed>> */
     public array $calls = [];
 
-    public function render(string $template, string $title, ?string $body = null, ?string $imageUrl = null, string $brand = '', bool $grayscale = true): string
+    public function render(string $template, string $title, ?string $body = null, ?string $imageUrl = null, string $brand = '', bool $grayscale = true, array $options = []): string
     {
         $this->calls[] = compact('template', 'title', 'body', 'imageUrl', 'brand', 'grayscale');
 

@@ -4,9 +4,11 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Field from '@/Components/Field.vue';
 import PageHeader from '@/Components/PageHeader.vue';
 import Toggle from '@/Components/Toggle.vue';
-import { postForBlob } from '@/lib/http';
+import ScaledSlide from '@/Components/studio/ScaledSlide.vue';
+import { defaultOptions, fieldText, renderSlideHtml, usesBody, usesImage } from '@/lib/slide-engine';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { onBeforeUnmount, reactive, ref, watch } from 'vue';
+import { AlignLeft, Contrast, Image as ImageIcon, ImageOff, RotateCcw, Type } from 'lucide-vue-next';
+import { computed, reactive, ref } from 'vue';
 
 const props = defineProps({ layout: Object, isNew: Boolean, sampleTitle: String, sampleBody: String });
 
@@ -19,52 +21,47 @@ const form = useForm({
     active: props.layout?.active ?? true,
 });
 
-const sample = reactive({ title: '', body: '', image_url: '', brand: '' });
+// Sample content for the live preview. Click the texts on the preview to change them.
+const SAMPLE_PHOTO = 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=1080&q=80';
+const fresh = () => ({ title: props.sampleTitle, body: props.sampleBody, brand: 'Sport.am', image_url: SAMPLE_PHOTO, options: defaultOptions() });
+const sample = reactive(fresh());
+const photoInput = ref('');
 
-const preview = reactive({ src: null, loading: false, error: null });
-let timer;
-let controller;
+// Drawn in the browser by the same engine the server uses, so it updates as you type.
+const previewHtml = computed(() =>
+    renderSlideHtml(form.template, {
+        title: sample.title,
+        body: sample.body,
+        brand: sample.brand,
+        image: sample.image_url,
+        grayscale: form.grayscale,
+        options: sample.options,
+        editable: true,
+    }),
+);
+const hasBody = computed(() => usesBody(form.template));
+const hasImage = computed(() => usesImage(form.template));
+const bw = computed(() => sample.options.overlay ?? form.grayscale);
 
-async function renderPreview() {
-    if (!form.template.trim()) {
-        preview.src = null;
-        return;
-    }
-    controller?.abort();
-    controller = new AbortController();
-    preview.loading = true;
-    try {
-        const blob = await postForBlob(
-            route('layouts.preview'),
-            {
-                template: form.template,
-                grayscale: form.grayscale,
-                title: sample.title || null,
-                body: sample.body || null,
-                image_url: sample.image_url || null,
-                brand: sample.brand || null,
-            },
-            controller.signal,
-        );
-        if (preview.src) URL.revokeObjectURL(preview.src);
-        preview.src = URL.createObjectURL(blob);
-        preview.error = null;
-    } catch (e) {
-        if (e.name !== 'AbortError') preview.error = e.message;
-    } finally {
-        preview.loading = false;
+function onFocusOut(event) {
+    const el = event.target.closest?.('[data-field]');
+    if (!el) return;
+    sample[el.dataset.field] = fieldText(el);
+}
+function onKeyDown(event) {
+    const el = event.target.closest?.('[data-field]');
+    if (el && (event.key === 'Escape' || (event.key === 'Enter' && el.dataset.field === 'brand'))) {
+        event.preventDefault();
+        el.blur();
     }
 }
-
-watch(
-    () => [form.template, form.grayscale, sample.title, sample.body, sample.image_url, sample.brand],
-    () => {
-        clearTimeout(timer);
-        timer = setTimeout(renderPreview, 600);
-    },
-    { immediate: true },
-);
-onBeforeUnmount(() => preview.src && URL.revokeObjectURL(preview.src));
+function usePhoto() {
+    if (/^https?:\/\//i.test(photoInput.value.trim())) sample.image_url = photoInput.value.trim();
+    photoInput.value = '';
+}
+function resetSample() {
+    Object.assign(sample, fresh());
+}
 
 function submit() {
     if (props.isNew) {
@@ -151,26 +148,69 @@ function insert(snippet) {
                     </div>
                 </form>
 
-                <aside class="space-y-4 lg:col-span-2">
-                    <div class="lg:sticky lg:top-6">
-                        <div class="relative overflow-hidden rounded-lg bg-zinc-200 shadow-sm">
-                            <img v-if="preview.src" :src="preview.src" alt="Layout preview" class="aspect-[4/5] w-full object-cover" />
-                            <div v-else class="flex aspect-[4/5] items-center justify-center p-6 text-center text-sm text-zinc-500">
-                                {{ preview.error || 'The preview appears here.' }}
-                            </div>
-                            <div v-if="preview.loading" class="absolute right-2 top-2 rounded bg-black/60 px-2 py-1 text-xs text-white">Drawing…</div>
+                <aside class="space-y-3 lg:col-span-2">
+                    <div class="space-y-3 lg:sticky lg:top-6">
+                        <div class="flex items-center justify-between">
+                            <p class="eyebrow">Live preview</p>
+                            <button type="button" class="inline-flex items-center gap-1 text-xs font-semibold text-zinc-500 hover:text-zinc-900" @click="resetSample">
+                                <RotateCcw class="h-3.5 w-3.5" /> Reset sample
+                            </button>
                         </div>
-                        <p v-if="preview.error && preview.src" class="mt-2 text-sm text-red-600">{{ preview.error }}</p>
+                        <div class="overflow-hidden rounded-2xl bg-zinc-200 shadow-lg ring-1 ring-black/5">
+                            <ScaledSlide :max-scale="1">
+                                <div
+                                    v-if="form.template.trim()"
+                                    class="h-full w-full [&_[data-field]:focus]:ring-2 [&_[data-field]:focus]:ring-brand-400 [&_[data-field]:hover]:ring-1 [&_[data-field]:hover]:ring-white/60"
+                                    @focusout="onFocusOut"
+                                    @keydown="onKeyDown"
+                                    v-html="previewHtml"
+                                />
+                                <div v-else class="flex h-full items-center justify-center p-8 text-center text-sm text-zinc-500">Write the HTML template to see it here.</div>
+                            </ScaledSlide>
+                        </div>
+                        <p class="text-center text-[11px] text-zinc-500">Click the title, text or brand on the preview to try your own words.</p>
 
-                        <fieldset class="mt-4 space-y-2">
-                            <legend class="text-xs font-medium text-zinc-500">Try it with your own content</legend>
-                            <input v-model.lazy="sample.title" type="text" class="input" :placeholder="sampleTitle" aria-label="Sample title" />
-                            <textarea v-model.lazy="sample.body" rows="2" class="input" :placeholder="sampleBody" aria-label="Sample body" />
-                            <div class="grid grid-cols-3 gap-2">
-                                <input v-model.lazy="sample.image_url" type="url" class="input col-span-2" placeholder="Photo URL" aria-label="Sample photo URL" />
-                                <input v-model.lazy="sample.brand" type="text" class="input" placeholder="Sport.am" aria-label="Sample brand" />
-                            </div>
-                        </fieldset>
+                        <div class="grid grid-cols-4 gap-2">
+                            <button
+                                type="button"
+                                class="flex flex-col items-center gap-1 rounded-xl border px-2 py-2 text-[11px] font-semibold transition disabled:opacity-40"
+                                :class="sample.image_url ? 'border-zinc-900 bg-zinc-900 text-white' : 'border-zinc-200 bg-white text-zinc-700'"
+                                :disabled="!hasImage"
+                                @click="sample.image_url = sample.image_url ? null : SAMPLE_PHOTO"
+                            >
+                                <component :is="sample.image_url ? ImageIcon : ImageOff" class="h-4 w-4" /> Photo
+                            </button>
+                            <button
+                                type="button"
+                                class="flex flex-col items-center gap-1 rounded-xl border px-2 py-2 text-[11px] font-semibold transition disabled:opacity-40"
+                                :class="bw ? 'border-zinc-900 bg-zinc-900 text-white' : 'border-zinc-200 bg-white text-zinc-700'"
+                                :disabled="!sample.image_url"
+                                @click="sample.options.overlay = !bw"
+                            >
+                                <Contrast class="h-4 w-4" /> B&amp;W
+                            </button>
+                            <button
+                                type="button"
+                                class="flex flex-col items-center gap-1 rounded-xl border px-2 py-2 text-[11px] font-semibold transition"
+                                :class="sample.options.show_title ? 'border-zinc-900 bg-zinc-900 text-white' : 'border-zinc-200 bg-white text-zinc-700'"
+                                @click="sample.options.show_title = !sample.options.show_title"
+                            >
+                                <Type class="h-4 w-4" /> Title
+                            </button>
+                            <button
+                                type="button"
+                                class="flex flex-col items-center gap-1 rounded-xl border px-2 py-2 text-[11px] font-semibold transition disabled:opacity-40"
+                                :class="hasBody && sample.options.show_body ? 'border-zinc-900 bg-zinc-900 text-white' : 'border-zinc-200 bg-white text-zinc-700'"
+                                :disabled="!hasBody"
+                                @click="sample.options.show_body = !sample.options.show_body"
+                            >
+                                <AlignLeft class="h-4 w-4" /> Text
+                            </button>
+                        </div>
+                        <form class="flex gap-2" @submit.prevent="usePhoto">
+                            <input v-model="photoInput" type="url" class="input py-2 text-xs" placeholder="Try another photo address (https://…)" aria-label="Sample photo address" />
+                            <button type="submit" class="btn-secondary py-2" :disabled="!photoInput">Use</button>
+                        </form>
                     </div>
                 </aside>
             </div>
