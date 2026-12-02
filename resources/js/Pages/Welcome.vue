@@ -257,6 +257,8 @@ const steps = [
                 <div class="flex items-center gap-6">
                     <a href="#features" class="transition-colors hover:text-zinc-900">Features</a>
                     <a href="#how" class="transition-colors hover:text-zinc-900">How it works</a>
+                    <Link :href="route('legal.terms')" class="transition-colors hover:text-zinc-900">Terms</Link>
+                    <Link :href="route('legal.privacy')" class="transition-colors hover:text-zinc-900">Privacy</Link>
                 </div>
             </div>
         </footer>

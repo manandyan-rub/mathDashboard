@@ -23,6 +23,15 @@ Route::get('/', function () {
     ]);
 });
 
+// Public legal pages (needed by TikTok / Meta app reviews).
+$legal = fn (string $page) => fn () => Inertia::render("Legal/{$page}", [
+    'contact' => config('app.contact_email'),
+    'updated' => 'December 2, 2026',
+    'appUrl' => rtrim(config('app.url'), '/'),
+]);
+Route::get('/terms', $legal('Terms'))->name('legal.terms');
+Route::get('/privacy', $legal('Privacy'))->name('legal.privacy');
+
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 

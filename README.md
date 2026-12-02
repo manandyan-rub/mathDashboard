@@ -1,6 +1,6 @@
-# OmniPulse — RSS to Instagram & TikTok
+# ArmSport — RSS to Instagram & TikTok
 
-**OmniPulse turns news into social posts.** It watches the RSS feeds of any websites you choose, and every new article becomes a branded Instagram or TikTok post: the image (or a whole carousel), the caption and the hashtags are made for you. Posts can go out automatically or wait in a queue for one click of approval.
+**ArmSport turns news into social posts.** It watches the RSS feeds of any websites you choose, and every new article becomes a branded Instagram or TikTok post: the image (or a whole carousel), the caption and the hashtags are made for you. Posts can go out automatically or wait in a queue for one click of approval.
 
 It can also take any video link (YouTube, TikTok, Instagram, X, Vimeo…), download it, make it vertical and post it as an **Instagram Reel** or a **TikTok video**.
 
@@ -105,7 +105,7 @@ After signing in you get a sidebar with these pages:
 - **Layouts** — gallery of slide templates with previews; edit the HTML with a live preview; duplicate; import the sport layouts.
 - **Accounts** — Instagram and TikTok accounts: test the connection, extend/refresh logins, set the brand name shown on images, TikTok privacy settings, and the TikTok setup checklist.
 
-The app's name comes from `APP_NAME` in `.env` (default "RSS to Instagram"; the design uses "OmniPulse").
+The app's name comes from `APP_NAME` in `.env` (default "ArmSport").
 
 ---
 
@@ -135,8 +135,8 @@ Accounts you will need on the outside:
 ## Installation
 
 ```bash
-git clone git@github.com:manandyan-rub/mathDashboard.git omnipulse
-cd omnipulse
+git clone git@github.com:manandyan-rub/mathDashboard.git armsport
+cd armsport
 git checkout rss-to-instagram
 
 composer install
@@ -158,7 +158,7 @@ or MySQL:
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
 DB_PORT=3306
-DB_DATABASE=omnipulse
+DB_DATABASE=armsport
 DB_USERNAME=root
 DB_PASSWORD=secret
 ```
@@ -189,7 +189,7 @@ npm run dev                        # only while editing the Vue/CSS code
 In production, run `queue:work` under a process manager (Supervisor, systemd) and add one cron entry instead of `schedule:work`:
 
 ```cron
-* * * * * cd /path/to/omnipulse && php artisan schedule:run >> /dev/null 2>&1
+* * * * * cd /path/to/armsport && php artisan schedule:run >> /dev/null 2>&1
 ```
 
 > **Restart `queue:work` after every code or `.env` change.** A running worker keeps the old code and settings in memory.
@@ -419,7 +419,7 @@ All settings the app reads, beyond Laravel's standard ones (`.env.example` lists
 | Setting | Default | What it does |
 |---|---|---|
 | `APP_URL` | | **Public https address** of the app. Media URLs, the TikTok redirect URI and the TikTok URL prefix are built from it. |
-| `APP_NAME` | `RSS to Instagram` | Name shown in the app ("OmniPulse" in the design). |
+| `APP_NAME` | `ArmSport` | Name shown in the app, emails and the Terms / Privacy pages. |
 | `INSTAGRAM_IMAGE_DISK` | `public` | Filesystem disk for rendered images and videos. Use an S3 disk in production. |
 | `CHROME_PATH` | *(auto)* | Path to Chrome/Chromium; empty = find `google-chrome` / `chromium` on the PATH. |
 | `YT_DLP_PATH` | *(auto)* | Path to yt-dlp. |
