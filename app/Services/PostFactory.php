@@ -123,7 +123,7 @@ class PostFactory
     {
         $post->loadMissing('feedItem.feed', 'rule', 'instagramAccount');
 
-        $design = $this->designer->design($post->feedItem, $post->instagramAccount?->brand ?: $post->feedItem->feed?->name, $format);
+        $design = $this->designer->design($post->feedItem, $post->instagramAccount?->brandName(), $format);
 
         $post->update([
             'slides' => $design['slides'],
@@ -155,7 +155,7 @@ class PostFactory
         $disk = Storage::disk(config('instagram.image_disk'));
         $fallback = $post->layout ?? Layout::query()->active()->first();
         $layouts = Layout::whereIn('id', array_filter(array_column($slides, 'layout_id')))->get()->keyBy('id');
-        $brand = $post->instagramAccount?->brand ?: ($item->feed?->name ?? '');
+        $brand = $post->instagramAccount?->brandName() ?? '';
 
         $paths = [];
 

@@ -26,7 +26,7 @@ class LayoutThumbnails
                 self::SAMPLE_TITLE,
                 $layout->usesBody() ? self::SAMPLE_BODY : null,
                 null,
-                'Sport.am',
+                \App\Models\InstagramAccount::previewBrand(),
                 $layout->grayscale,
             ));
         }
@@ -36,6 +36,6 @@ class LayoutThumbnails
 
     private function path(Layout $layout): string
     {
-        return 'layout-thumbnails/'.$layout->id.'-'.md5($layout->template.(int) $layout->grayscale).'.jpg';
+        return 'layout-thumbnails/'.$layout->id.'-'.md5($layout->template.(int) $layout->grayscale.\App\Models\InstagramAccount::previewBrand()).'.jpg';
     }
 }

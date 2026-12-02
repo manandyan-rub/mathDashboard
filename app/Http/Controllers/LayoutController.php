@@ -105,7 +105,7 @@ class LayoutController extends Controller
                 ($data['title'] ?? null) ?: LayoutThumbnails::SAMPLE_TITLE,
                 str_contains($data['template'], ':body') ? ($data['body'] ?? LayoutThumbnails::SAMPLE_BODY) : null,
                 $data['image_url'] ?? null,
-                $data['brand'] ?? 'Sport.am',
+                $data['brand'] ?? \App\Models\InstagramAccount::previewBrand(),
                 $request->boolean('grayscale'),
             );
         } catch (Throwable $e) {
@@ -117,7 +117,7 @@ class LayoutController extends Controller
 
     private function samples(): array
     {
-        return ['sampleTitle' => LayoutThumbnails::SAMPLE_TITLE, 'sampleBody' => LayoutThumbnails::SAMPLE_BODY];
+        return ['sampleTitle' => LayoutThumbnails::SAMPLE_TITLE, 'sampleBody' => LayoutThumbnails::SAMPLE_BODY, 'sampleBrand' => \App\Models\InstagramAccount::previewBrand()];
     }
 
     private function validated(Request $request, ?Layout $layout): array

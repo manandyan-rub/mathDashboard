@@ -217,7 +217,7 @@ class PostController extends Controller
             'post' => $post,
             'layouts' => Layout::active()->orderBy('name')->get(['id', 'name', 'slug', 'description', 'template', 'grayscale']),
             'photos' => $photos,
-            'brand' => $post->instagramAccount?->brand ?: ($item?->feed?->name ?? ''),
+            'brand' => $post->instagramAccount?->brandName() ?? '',
             'aiAvailable' => $designer->available() && $post->feed_item_id,
             'editable' => $post->status->isEditable(),
         ]);

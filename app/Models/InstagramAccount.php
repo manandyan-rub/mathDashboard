@@ -47,4 +47,19 @@ class InstagramAccount extends Model
     {
         return data_get($this->settings, $key, $default);
     }
+
+    /**
+     * The name shown in the :brand spot of every image: the "Brand on
+     * images" field if set, otherwise the account's username.
+     */
+    public function brandName(): string
+    {
+        return $this->brand ?: ($this->username ?: $this->name);
+    }
+
+    /** Brand for layout previews: the first active account's. */
+    public static function previewBrand(): string
+    {
+        return static::query()->where('active', true)->orderBy('id')->first()?->brandName() ?? 'your_account';
+    }
 }

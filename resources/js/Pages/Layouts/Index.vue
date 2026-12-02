@@ -6,12 +6,12 @@ import { renderSlideHtml } from '@/lib/slide-engine';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
-const props = defineProps({ layouts: Array, sampleTitle: String, sampleBody: String });
+const props = defineProps({ layouts: Array, sampleTitle: String, sampleBody: String, sampleBrand: String });
 
 // Drawn live in the browser with sample content — no waiting for thumbnails.
 const SAMPLE_PHOTO = 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=1080&q=80';
 const html = (layout) =>
-    renderSlideHtml(layout.template, { title: props.sampleTitle, body: props.sampleBody, brand: 'Sport.am', image: SAMPLE_PHOTO, grayscale: layout.grayscale });
+    renderSlideHtml(layout.template, { title: props.sampleTitle, body: props.sampleBody, brand: props.sampleBrand, image: SAMPLE_PHOTO, grayscale: layout.grayscale });
 
 const importing = ref(false);
 function importSport() {

@@ -72,8 +72,8 @@ async function destroy() {
                     <input id="name" v-model="form.name" type="text" class="input" required />
                 </Field>
 
-                <Field label="Brand on images" id="brand" :error="form.errors.brand" hint="Shown in the :brand spot of the layout. Empty: the feed name.">
-                    <input id="brand" v-model="form.brand" type="text" class="input" maxlength="40" placeholder="Sport.am" />
+                <Field label="Brand on images" id="brand" :error="form.errors.brand" hint="Shown on every image in the layout's brand spot. Leave empty to use the account's @username.">
+                    <input id="brand" v-model="form.brand" type="text" class="input" maxlength="40" placeholder="(your @username)" />
                 </Field>
 
                 <!-- TikTok -->

@@ -10,7 +10,7 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { AlignLeft, Contrast, Image as ImageIcon, ImageOff, RotateCcw, Type } from 'lucide-vue-next';
 import { computed, reactive, ref } from 'vue';
 
-const props = defineProps({ layout: Object, isNew: Boolean, sampleTitle: String, sampleBody: String });
+const props = defineProps({ layout: Object, isNew: Boolean, sampleTitle: String, sampleBody: String, sampleBrand: String });
 
 const form = useForm({
     name: props.layout?.name ?? '',
@@ -23,7 +23,7 @@ const form = useForm({
 
 // Sample content for the live preview. Click the texts on the preview to change them.
 const SAMPLE_PHOTO = 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=1080&q=80';
-const fresh = () => ({ title: props.sampleTitle, body: props.sampleBody, brand: 'Sport.am', image_url: SAMPLE_PHOTO, options: defaultOptions() });
+const fresh = () => ({ title: props.sampleTitle, body: props.sampleBody, brand: props.sampleBrand, image_url: SAMPLE_PHOTO, options: defaultOptions() });
 const sample = reactive(fresh());
 const photoInput = ref('');
 
