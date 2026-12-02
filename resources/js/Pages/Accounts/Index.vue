@@ -128,11 +128,13 @@ const privacyLabel = { PUBLIC_TO_EVERYONE: 'Everyone', MUTUAL_FOLLOW_FRIENDS: 'F
                     <li>Request the scopes <span class="font-mono">user.info.basic</span> and <span class="font-mono">video.publish</span>.</li>
                     <li>Add this redirect URI: <span class="break-all rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs text-zinc-800">{{ tiktokRedirectUri }}</span></li>
                     <li>
-                        Under <strong>URL properties</strong>, verify this URL prefix (TikTok only pulls photos from verified URLs):
-                        <span class="break-all rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs text-zinc-800">{{ tiktokImagePrefix }}</span>.
-                        Put the verification file TikTok gives you into <span class="font-mono">storage/app/public/posts/</span>.
+                        Under <strong>URL properties</strong> (and <em>Verify domains</em> in Content Posting API), verify the site root as a URL prefix:
+                        <span class="break-all rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs text-zinc-800">{{ tiktokImagePrefix.replace(/storage\/posts\/$/, '') }}</span>.
+                        Put the verification file TikTok gives you into <span class="font-mono">public/</span>. Use <span class="font-mono">/terms</span> and
+                        <span class="font-mono">/privacy</span> as the Terms of Service and Privacy Policy URLs.
                     </li>
                     <li>Put <span class="font-mono">TIKTOK_CLIENT_KEY</span> and <span class="font-mono">TIKTOK_CLIENT_SECRET</span> in <span class="font-mono">.env</span> and restart the server and queue worker.</li>
+                    <li>Open ArmSport at that address (not 127.0.0.1), sign in there, then click “Connect TikTok”.</li>
                 </ol>
                 <p class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
                     Until TikTok approves (audits) your app, posts can only be private (“Only me”), and only the app's test users can connect.

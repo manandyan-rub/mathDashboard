@@ -245,7 +245,7 @@ TikTok has no "paste a token" option; accounts connect through TikTok's own sign
 1. Create an app at **developers.tiktok.com**. Add **Login Kit** and the **Content Posting API**, and turn on **Direct Post**.
 2. Request the scopes `user.info.basic` and `video.publish`.
 3. Add the **redirect URI**: `{APP_URL}/accounts/tiktok/callback` (the Accounts page shows your exact one).
-4. Under **URL properties**, verify the URL prefix `{APP_URL}/storage/posts/`. TikTok only pulls photos and videos from verified URLs. TikTok gives you a small verification file — put it in `storage/app/public/posts/`.
+4. Under **URL properties** (and **Verify domains** in the Content Posting API product), verify the site root `{APP_URL}/` as a URL prefix. TikTok only pulls photos and videos from verified URLs, and the Terms (`{APP_URL}/terms`) and Privacy (`{APP_URL}/privacy`) URLs must be verified too. TikTok gives you a small verification file — put it in `public/`.
 5. Put the app keys in `.env` and restart the server and queue worker:
    ```env
    TIKTOK_CLIENT_KEY=...
@@ -518,7 +518,8 @@ The accounts table is still called `instagram_accounts` for historical reasons; 
 | Blurry photos | The feed gives a small thumbnail and the page has no larger image. Set an **image selector** on the feed, or press **Layout · change** to redraw (it re-checks the page for a better photo). |
 | *"Image rendering failed: … Chrome …"* | Chrome/Chromium isn't installed or not found; install it or set `CHROME_PATH`. |
 | Layout gallery is slow the first time | Thumbnails are drawn once and cached; with `php artisan serve` they are drawn one after another. The queue worker pre-draws them after import/save. |
-| TikTok: *url_ownership_unverified* | Verify `{APP_URL}/storage/posts/` under "URL properties" in the TikTok developer portal. |
+| TikTok: *url_ownership_unverified* | Verify `{APP_URL}/` under "URL properties" in the TikTok developer portal (verification file in `public/`). |
+| Login or "Connect TikTok" does nothing through ngrok | Open the app at `APP_URL` (not 127.0.0.1) and sign in there; each address has its own login. |
 | TikTok: only "Only me" can be chosen | Your TikTok app hasn't passed TikTok's audit yet. |
 | Video: *"Could not download the video"* | The site refused the download, the video is private/age-restricted, or yt-dlp is outdated (`yt-dlp -U`). |
 | Video job runs twice / stops after 90 s | Set `DB_QUEUE_RETRY_AFTER=2000` and restart the worker. |

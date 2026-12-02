@@ -112,7 +112,11 @@ class TikTokPublisher
     {
         $this->ensureFreshToken($account);
 
-        $data = $this->data($this->client($account)->post($this->api('/post/publish/creator_info/query/')), 'TikTok rejected the account');
+        // TikTok wants an empty JSON object ({}); a plain post() would send an empty list ([]).
+        $data = $this->data(
+            $this->client($account)->withBody('{}', 'application/json; charset=UTF-8')->post($this->api('/post/publish/creator_info/query/')),
+            'TikTok rejected the account',
+        );
 
         return [
             'creator_username' => $data['creator_username'] ?? null,
@@ -284,14 +288,26 @@ class TikTokPublisher
     }
 
     /** TikTok answers {data: {...}, error: {code: "ok" | ..., message}}. */
+    /** TikTok error codes whose own message ("review our guidelines") does not say what to do. */
+    private const EXPLAIN = [
+        'unaudited_client_can_only_post_to_private_accounts' => 'until TikTok approves (audits) this app, it can only post to a TikTok account that is set to private. In the TikTok app: Profile → ☰ → Settings and privacy → Privacy → turn on "Private account", then try again.',
+        'url_ownership_unverified' => 'the media address is not verified. Verify the site root (APP_URL/) as a URL prefix in the TikTok developer portal.',
+        'spam_risk_too_many_posts' => 'TikTok\'s daily posting limit for this account was reached. Try again tomorrow.',
+        'spam_risk_user_banned_from_posting' => 'TikTok does not allow this account to post right now.',
+        'reached_active_user_cap' => 'this app reached TikTok\'s daily limit of users who can post. Try again later.',
+        'privacy_level_option_mismatch' => 'the privacy level is not allowed for this account any more. Pick another one in the account settings.',
+        'scope_not_authorized' => 'the video.publish permission is missing. Add it to the app in the TikTok portal, then connect the account again.',
+        'access_token_invalid' => 'the TikTok login expired or was revoked. Connect the account again.',
+    ];
+
     private function data(Response $response, string $context): array
     {
         $code = $response->json('error.code');
 
         if ($response->failed() || ($code && $code !== 'ok')) {
-            $message = $response->json('error.message') ?: ($code ?: 'HTTP '.$response->status());
+            $message = self::EXPLAIN[$code] ?? ($response->json('error.message') ?: 'HTTP '.$response->status());
 
-            throw new RuntimeException("{$context}: {$message}");
+            throw new RuntimeException("{$context}: {$message}".($code ? " ({$code})" : ''));
         }
 
         return (array) $response->json('data', []);
