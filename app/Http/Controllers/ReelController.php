@@ -81,14 +81,14 @@ PROMPT;
         }
 
         $post->update([
-            'reel_settings' => [...$data, 'presenter' => $request->boolean('presenter')],
+            'reel_settings' => [...$data, 'presenter' => $request->boolean('presenter'), 'started_at' => now()->toIso8601String()],
             'reel_status' => 'rendering',
             'reel_error' => null,
         ]);
 
         RenderReel::dispatch($post->id);
 
-        return back()->with('success', 'Making the reel. It takes about a minute; you can keep editing.');
+        return back()->with('success', 'Making the reel. It usually takes under a minute; you can keep editing.');
     }
 
     /** Download the reel (or a video post's video) to your computer. */

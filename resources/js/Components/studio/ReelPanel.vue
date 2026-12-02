@@ -31,6 +31,13 @@ const words = computed(() => script.value.trim().split(/\s+/).filter(Boolean).le
 const seconds = computed(() => Math.round(words.value / 2.4));
 const rendering = computed(() => props.reel.status === 'rendering');
 
+// A reel normally takes under a minute. Much longer usually means the queue
+// worker was stopped or restarted while making it: offer to start again.
+const now = ref(Date.now());
+const startedAt = computed(() => Date.parse(props.reel.settings?.started_at ?? '') || null);
+const stuck = computed(() => rendering.value && startedAt.value && now.value - startedAt.value > 3 * 60 * 1000);
+const elapsed = computed(() => (startedAt.value ? Math.max(0, Math.round((now.value - startedAt.value) / 1000)) : null));
+
 async function writeScript() {
     writing.value = true;
     error.value = null;
@@ -64,7 +71,12 @@ watch(
     rendering,
     (on) => {
         clearInterval(poll);
-        if (on) poll = setInterval(() => router.reload({ only: ['reel'] }), 4000);
+        if (on) {
+            poll = setInterval(() => {
+                now.value = Date.now();
+                if (!stuck.value) router.reload({ only: ['reel'] });
+            }, 4000);
+        }
     },
     { immediate: true },
 );
@@ -93,9 +105,14 @@ onBeforeUnmount(() => clearInterval(poll));
                     <a :href="reel.download" class="btn-dark" download><Download class="h-4 w-4" /> Download MP4</a>
                 </div>
             </div>
-            <div v-if="rendering" class="flex items-center gap-3 rounded-xl bg-zinc-900 p-3 text-xs font-semibold text-white">
+            <div v-if="rendering && !stuck" class="flex items-center gap-3 rounded-xl bg-zinc-900 p-3 text-xs font-semibold text-white">
                 <span class="h-2 w-2 animate-pulse rounded-full bg-brand-400" />
-                Making the reel: voice, presenter and video. About a minute…
+                Making the reel: voice, presenter and video…
+                <span v-if="elapsed !== null" class="ms-auto tabular-nums text-white/60">{{ elapsed }}s</span>
+            </div>
+            <div v-if="stuck" class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                <p class="font-semibold">This is taking much longer than usual.</p>
+                <p class="mt-1">The queue worker was probably stopped or restarted while making it. Check that <span class="font-mono">php artisan queue:work</span> is running, then try again.</p>
             </div>
             <p v-if="reel.status === 'failed' && reel.error" class="rounded-xl bg-rose-50 p-3 text-xs text-rose-700">{{ reel.error }}</p>
             <p v-if="error" class="rounded-xl bg-rose-50 p-3 text-xs text-rose-700">{{ error }}</p>
@@ -134,10 +151,10 @@ onBeforeUnmount(() => clearInterval(poll));
             <button
                 type="button"
                 class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-brand-500 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:opacity-90 disabled:opacity-50"
-                :disabled="!geminiAvailable || rendering || starting || dirty || words < 3"
+                :disabled="!geminiAvailable || (rendering && !stuck) || starting || dirty || words < 3"
                 @click="make"
             >
-                <Clapperboard class="h-4 w-4" /> {{ rendering || starting ? 'Making…' : reel.url ? 'Make the reel again' : 'Make reel' }}
+                <Clapperboard class="h-4 w-4" /> {{ stuck ? 'Try again' : rendering || starting ? 'Making…' : reel.url ? 'Make the reel again' : 'Make reel' }}
             </button>
 
             <!-- Post it -->

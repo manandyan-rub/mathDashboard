@@ -71,14 +71,14 @@ class ReelRenderer
         $slideY = $withPresenter ? 36 : 285;
         file_put_contents($subtitles = "{$workDir}/captions.ass", $this->subtitles($script, $duration, $withPresenter ? 335 : 110));
 
+        // Each scene (slide over a blurred copy of itself) is drawn ONCE as a
+        // still 1080×1920 image; blurring it again on every frame was the slow part.
         $inputs = [];
         $filters = [];
         foreach (array_values($slides) as $i => $path) {
-            array_push($inputs, '-loop', '1', '-framerate', '30', '-t', (string) $scene, '-i', $path);
-            $filters[] = "[{$i}:v]split=2[bg{$i}][fg{$i}];"
-                ."[bg{$i}]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=24:6,eq=brightness=-0.08,setsar=1[b{$i}];"
-                ."[fg{$i}]scale=1080:-2,setsar=1[f{$i}];"
-                ."[b{$i}][f{$i}]overlay=0:{$slideY},format=yuv420p,trim=duration={$scene},setpts=PTS-STARTPTS,settb=AVTB,fps=30[s{$i}]";
+            $still = $this->sceneStill($path, $slideY, "{$workDir}/scene{$i}.png");
+            array_push($inputs, '-loop', '1', '-framerate', '30', '-t', (string) $scene, '-i', $still);
+            $filters[] = "[{$i}:v]format=yuv420p,trim=duration={$scene},setpts=PTS-STARTPTS,settb=AVTB,fps=30[s{$i}]";
         }
 
         // Crossfade the scenes into one stream.
@@ -120,6 +120,22 @@ class ReelRenderer
 
         if ($result->failed() || ! is_file($output)) {
             throw new RuntimeException('Could not put the reel together: '.Str::limit(trim($result->errorOutput()), 400));
+        }
+
+        return $output;
+    }
+
+    /** One 1080×1920 frame: the slide over a blurred, darkened copy of itself. */
+    private function sceneStill(string $slide, int $slideY, string $output): string
+    {
+        $result = Process::timeout(120)->run([
+            config('video.ffmpeg'), '-y', '-v', 'error', '-i', $slide,
+            '-filter_complex', "[0:v]split=2[bg][fg];[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=24:6,eq=brightness=-0.08,setsar=1[b];[fg]scale=1080:-2,setsar=1[f];[b][f]overlay=0:{$slideY}",
+            '-frames:v', '1', $output,
+        ]);
+
+        if ($result->failed() || ! is_file($output)) {
+            throw new RuntimeException('Could not prepare a reel scene: '.Str::limit(trim($result->errorOutput()), 300));
         }
 
         return $output;
@@ -271,7 +287,7 @@ class ReelRenderer
     private function encoder(): array
     {
         return str_contains(Process::run([config('video.ffmpeg'), '-hide_banner', '-encoders'])->output(), 'libx264')
-            ? ['-c:v', 'libx264', '-preset', 'veryfast', '-profile:v', 'high', '-crf', '21']
+            ? ['-c:v', 'libx264', '-preset', 'veryfast', '-tune', 'stillimage', '-profile:v', 'high', '-crf', '21']
             : ['-c:v', 'libopenh264', '-b:v', '6M'];
     }
 }
