@@ -8,6 +8,7 @@ use App\Http\Controllers\InstagramAccountController;
 use App\Http\Controllers\LayoutController;
 use App\Http\Controllers\PostController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ReelController;
 use App\Http\Controllers\RuleController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
@@ -49,6 +50,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/posts/custom', [CustomPostController::class, 'store'])->name('posts.custom.store');
     Route::get('/posts', [PostController::class, 'index'])->name('posts.index');
     Route::get('/posts/{post}/studio', [PostController::class, 'studio'])->name('posts.studio');
+    Route::post('/posts/{post}/reel/script', [ReelController::class, 'script'])->name('posts.reel.script');
+    Route::post('/posts/{post}/reel', [ReelController::class, 'store'])->name('posts.reel.store');
+    Route::post('/posts/{post}/reel/publish', [ReelController::class, 'publish'])->name('posts.reel.publish');
+    Route::get('/posts/{post}/download', [ReelController::class, 'download'])->name('posts.download');
     Route::post('/posts/{post}/photos', [PostController::class, 'uploadPhoto'])->name('posts.photos.store');
     Route::patch('/posts/{post}', [PostController::class, 'update'])->name('posts.update');
     Route::post('/posts/{post}/publish', [PostController::class, 'publish'])->name('posts.publish');

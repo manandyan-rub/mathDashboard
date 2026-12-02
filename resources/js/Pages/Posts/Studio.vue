@@ -1,6 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import PhotoPicker from '@/Components/studio/PhotoPicker.vue';
+import ReelPanel from '@/Components/studio/ReelPanel.vue';
 import PhonePreview from '@/Components/studio/PhonePreview.vue';
 import PlatformIcon from '@/Components/PlatformIcon.vue';
 import ScaledSlide from '@/Components/studio/ScaledSlide.vue';
@@ -51,6 +52,10 @@ const props = defineProps({
     brand: String,
     aiAvailable: Boolean,
     editable: Boolean,
+    reel: Object,
+    voices: Object,
+    geminiAvailable: Boolean,
+    accounts: Array,
 });
 
 const layoutById = computed(() => Object.fromEntries(props.layouts.map((l) => [l.id, l])));
@@ -355,7 +360,7 @@ async function generateWithAi(format = 'carousel') {
 // Warn before leaving with unsaved changes.
 const removeGuard = router.on('before', (event) => {
     const visit = event.detail.visit;
-    if (!dirty.value || busy.value || visit.method !== 'get') return;
+    if (!dirty.value || busy.value || visit.method !== 'get' || visit.only?.length) return;
     return window.confirm('You have unsaved changes. Leave the studio anyway?');
 });
 function beforeUnload(e) {
@@ -621,6 +626,8 @@ const toolOff = 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400';
                         </div>
                     </div>
                 </div>
+
+                <ReelPanel :post="post" :reel="reel" :voices="voices" :accounts="accounts" :gemini-available="geminiAvailable" :dirty="dirty" />
 
                 <div class="xl:sticky xl:top-24">
                     <p class="eyebrow mb-2 flex items-center gap-1.5">

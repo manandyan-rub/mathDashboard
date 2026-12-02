@@ -369,6 +369,18 @@ The layout editor shows a live preview, drawn in the browser as you type the HTM
 
 ---
 
+## Voice-over reels (talking presenter)
+
+In the **Post Studio**, the **Voice-over Reel** panel turns a photo or carousel post into a vertical video (1080×1920), like the voiceover reels in cmsfly-postable:
+
+1. **What the presenter says** — press *Write with AI* (Gemini writes 40–70 words from your slides and the article, in the feed's language) or write it yourself.
+2. **Voice** — one of 13 Gemini voices.
+3. **Talking presenter** — Gemini draws a character twice (mouth closed and open); its mouth moves with the loudness of the voice. Leave the description empty for a new presenter each time, or describe one ("a football commentator in a red scarf") to keep the same face on every reel.
+4. **Make reel** — runs in the background (about a minute): your **layout slides** play in order with crossfades, the presenter sits at the bottom, and word-by-word subtitles highlight the spoken word.
+5. **Download MP4** to your computer, or **Add to the post queue** as an Instagram Reel / TikTok video.
+
+Needs `GEMINI_API_KEY` (see `.env.example`) and ffmpeg with libass. Save slide changes before making the reel — it uses the saved slides. Gemini's voices speak many languages; check how they sound in yours before posting.
+
 ## Custom video posts (Reels and TikTok videos)
 
 **Custom Post** in the sidebar:
@@ -409,7 +421,9 @@ All settings the app reads, beyond Laravel's standard ones (`.env.example` lists
 | `FACEBOOK_APP_ID` / `FACEBOOK_APP_SECRET` | | Needed only to extend Instagram tokens to 60 days. |
 | `TIKTOK_CLIENT_KEY` / `TIKTOK_CLIENT_SECRET` | | TikTok app keys; enable "Connect TikTok". |
 | `TIKTOK_API_URL` | `https://open.tiktokapis.com/v2` | TikTok API base URL. |
-| `OPENAI_API_KEY` | | Enables all AI features. |
+| `OPENAI_API_KEY` | | Enables AI post design (single/carousel). |
+| `GEMINI_API_KEY` | | Enables voice-over reels: script, voice, talking presenter. |
+| `GEMINI_MODEL` / `GEMINI_TTS_MODEL` / `GEMINI_IMAGE_MODEL` | `gemini-flash-latest` / `gemini-3.8-flash-lite-tts` / `gemini-3.1-flash-image` | Gemini models for script, voice and presenter. |
 | `OPENAI_MODEL` | `gpt-4.1-mini` | Any chat model with structured outputs. |
 | `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Change only for an OpenAI-compatible proxy. |
 

@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Storage;
  * single-image post or 2–10 for a carousel: {layout_id, title, body, image_url}.
  * `images` holds the rendered JPEG of each slide, in the same order.
  */
-#[Fillable(['feed_item_id', 'rule_id', 'instagram_account_id', 'layout_id', 'media_type', 'title', 'source_url', 'video_path', 'video_meta', 'caption', 'slides', 'images', 'ai_designed', 'image_path', 'status', 'ig_media_id', 'permalink', 'error', 'published_at'])]
+#[Fillable(['feed_item_id', 'rule_id', 'instagram_account_id', 'layout_id', 'media_type', 'title', 'source_url', 'video_path', 'video_meta', 'reel_status', 'reel_path', 'reel_settings', 'reel_error', 'caption', 'slides', 'images', 'ai_designed', 'image_path', 'status', 'ig_media_id', 'permalink', 'error', 'published_at'])]
 class Post extends Model
 {
     public const MAX_SLIDES = 10;
@@ -24,7 +24,7 @@ class Post extends Model
 
     protected $attributes = ['media_type' => self::IMAGE];
 
-    protected $appends = ['image_url', 'image_urls', 'video_url', 'display_title'];
+    protected $appends = ['image_url', 'image_urls', 'video_url', 'display_title', 'reel_url'];
 
     protected function casts(): array
     {
@@ -35,6 +35,7 @@ class Post extends Model
             'images' => 'array',
             'ai_designed' => 'boolean',
             'video_meta' => 'array',
+            'reel_settings' => 'array',
         ];
     }
 
@@ -71,6 +72,14 @@ class Post extends Model
         }
 
         return $this->displayUrl($this->video_path);
+    }
+
+    /** The voiceover reel made from this post's slides, for watching in the app. */
+    public function getReelUrlAttribute(): ?string
+    {
+        return $this->reel_status === 'ready' && $this->reel_path && Storage::disk(config('instagram.image_disk'))->exists($this->reel_path)
+            ? $this->displayUrl($this->reel_path)
+            : null;
     }
 
     /** The URL Instagram/TikTok download the video from. */

@@ -8,7 +8,7 @@ import PlatformIcon from '@/Components/PlatformIcon.vue';
 import PostEditor from '@/Components/PostEditor.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { ChevronLeft, ChevronRight, Clapperboard, ExternalLink, Layers, LayoutTemplate, Pencil, Send, Sparkles, Trash2 } from 'lucide-vue-next';
+import { ChevronLeft, ChevronRight, Clapperboard, Download, ExternalLink, Layers, LayoutTemplate, Pencil, Send, Sparkles, Trash2 } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 
 const props = defineProps({ posts: Object, status: String, counts: Object, layouts: Array, aiAvailable: Boolean });
@@ -248,6 +248,9 @@ onBeforeUnmount(() => clearInterval(poll));
                                     <Sparkles class="h-3.5 w-3.5" /> Ask AI
                                 </button>
                             </template>
+                            <a v-if="post.media_type === 'video' && post.video_url" :href="route('posts.download', post.id)" class="btn-secondary" download title="Download the video">
+                                <Download class="h-3.5 w-3.5" /> Download
+                            </a>
                             <a v-if="post.permalink" :href="post.permalink" target="_blank" rel="noopener" class="btn-secondary">
                                 <ExternalLink class="h-3.5 w-3.5" /> View on {{ post.instagram_account?.platform === 'tiktok' ? 'TikTok' : 'Instagram' }}
                             </a>

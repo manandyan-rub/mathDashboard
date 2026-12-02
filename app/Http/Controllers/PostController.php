@@ -220,7 +220,22 @@ class PostController extends Controller
             'brand' => $post->instagramAccount?->brandName() ?? '',
             'aiAvailable' => $designer->available() && $post->feed_item_id,
             'editable' => $post->status->isEditable(),
+            'reel' => fn () => $this->reelState($post->fresh()),
+            'voices' => \App\Services\Gemini::VOICES,
+            'geminiAvailable' => app(\App\Services\Gemini::class)->available(),
+            'accounts' => \App\Models\InstagramAccount::where('active', true)->orderBy('platform')->orderBy('name')->get(['id', 'platform', 'name', 'username']),
         ]);
+    }
+
+    private function reelState(Post $post): array
+    {
+        return [
+            'status' => $post->reel_status,
+            'url' => $post->reel_url,
+            'error' => $post->reel_error,
+            'settings' => $post->reel_settings,
+            'download' => $post->reel_url ? route('posts.download', $post) : null,
+        ];
     }
 
     /** Photos uploaded in the studio, to use on slides. */
@@ -251,6 +266,9 @@ class PostController extends Controller
         }
 
         $video = $post->video_path;
+        if ($post->reel_path) {
+            Storage::disk(config('instagram.image_disk'))->delete($post->reel_path);
+        }
         if (! $video) {
             Storage::disk(config('instagram.image_disk'))->delete(array_values(array_filter([...($post->images ?? []), $post->image_path])));
         }

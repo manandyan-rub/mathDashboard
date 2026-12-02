@@ -12,6 +12,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // One presenter per job/request, so its note ("used the built-in presenter") can be read back.
+        $this->app->scoped(\App\Services\Reels\ReelPresenter::class);
         //
     }
 
