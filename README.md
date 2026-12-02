@@ -312,7 +312,7 @@ Placeholders you can use in a rule's caption template:
 | `{feed}` | the feed's name |
 | `{hashtags}` | the rule's hashtags (+ AI hashtags), up to 30, each with `#` |
 
-Default: `{title}` / `{summary}` / `Read more: {url}` / `{hashtags}`, each on its own paragraph. Empty placeholders don't leave gaps. Captions are cut at Instagram's 2,200 characters.
+Default: `{title}` / `{summary}` / `{hashtags}`, each on its own paragraph (add `{url}` yourself if you want the link). Empty placeholders don't leave gaps. Captions are cut at Instagram's 2,200 characters.
 
 ### Telegram channels as a source
 

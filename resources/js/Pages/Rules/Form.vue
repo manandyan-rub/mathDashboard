@@ -24,6 +24,7 @@ const form = useForm({
     layout_id: props.rule?.layout_id ?? props.layouts[0]?.id ?? '',
     auto_publish: props.rule?.auto_publish ?? false,
     use_ai: props.rule?.use_ai ?? false,
+    ai_format: props.rule?.ai_format ?? 'auto',
     videos_as_reels: props.rule?.videos_as_reels ?? true,
     caption_template: props.rule?.caption_template ?? props.defaultCaption,
     hashtags: props.rule?.hashtags ?? '',
@@ -122,6 +123,21 @@ async function destroy() {
                                 ? 'OpenAI reads the article and decides: one image or a carousel of up to 10 slides, which layout each slide uses, the slide texts, and the caption text (used as {summary}) with extra hashtags. The layout above is used if AI fails.'
                                 : 'Needs OPENAI_API_KEY in .env. Until then the layout above is used.'"
                         />
+                        <div v-if="form.use_ai" class="ml-0 flex flex-wrap gap-2 sm:ml-1" role="radiogroup" aria-label="What AI makes">
+                            <button
+                                v-for="opt in [{ v: 'carousel', label: 'Always a carousel', hint: '3–8 swipeable slides' }, { v: 'auto', label: 'AI decides', hint: 'one photo or a carousel' }]"
+                                :key="opt.v"
+                                type="button"
+                                role="radio"
+                                :aria-checked="form.ai_format === opt.v"
+                                class="rounded-xl border px-3 py-2 text-left transition"
+                                :class="form.ai_format === opt.v ? 'border-violet-600 bg-violet-50' : 'border-zinc-200 bg-white hover:border-zinc-400'"
+                                @click="form.ai_format = opt.v"
+                            >
+                                <span class="block text-xs font-bold text-zinc-900">{{ opt.label }}</span>
+                                <span class="block text-[11px] text-zinc-500">{{ opt.hint }}</span>
+                            </button>
+                        </div>
                         <Toggle
                             v-model="form.videos_as_reels"
                             label="Videos become Reels / TikTok videos"

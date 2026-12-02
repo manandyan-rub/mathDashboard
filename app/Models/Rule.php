@@ -10,10 +10,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * "New item from this feed → render with this layout → post to this account."
  */
-#[Fillable(['name', 'feed_id', 'instagram_account_id', 'layout_id', 'auto_publish', 'use_ai', 'videos_as_reels', 'caption_template', 'hashtags', 'active'])]
+#[Fillable(['name', 'feed_id', 'instagram_account_id', 'layout_id', 'auto_publish', 'use_ai', 'ai_format', 'videos_as_reels', 'caption_template', 'hashtags', 'active'])]
 class Rule extends Model
 {
-    public const DEFAULT_CAPTION = "{title}\n\n{summary}\n\nRead more: {url}\n\n{hashtags}";
+    public const DEFAULT_CAPTION = "{title}\n\n{summary}\n\n{hashtags}";
 
     protected function casts(): array
     {

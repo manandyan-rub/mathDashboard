@@ -62,7 +62,7 @@ class PostFactory
         $aiError = null;
         if ($rule->use_ai && $this->designer->available()) {
             try {
-                $this->applyAiDesign($post);
+                $this->applyAiDesign($post, $rule->ai_format ?? AiPostDesigner::AUTO);
             } catch (Throwable $e) {
                 $aiError = 'AI could not design this post ('.$e->getMessage().'), so it uses the rule\'s layout.';
             }
@@ -119,11 +119,11 @@ class PostFactory
     }
 
     /** Asks OpenAI for the slides and caption. Throws when it fails. */
-    public function applyAiDesign(Post $post): void
+    public function applyAiDesign(Post $post, string $format = AiPostDesigner::AUTO): void
     {
         $post->loadMissing('feedItem.feed', 'rule', 'instagramAccount');
 
-        $design = $this->designer->design($post->feedItem, $post->instagramAccount?->brand ?: $post->feedItem->feed?->name);
+        $design = $this->designer->design($post->feedItem, $post->instagramAccount?->brand ?: $post->feedItem->feed?->name, $format);
 
         $post->update([
             'slides' => $design['slides'],

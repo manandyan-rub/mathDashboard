@@ -74,6 +74,7 @@ class RuleController extends Controller
             'layout_id' => ['required', 'exists:layouts,id'],
             'auto_publish' => ['boolean'],
             'use_ai' => ['boolean'],
+            'ai_format' => ['required', 'in:auto,carousel'],
             'videos_as_reels' => ['boolean'],
             'caption_template' => ['required', 'string', 'max:2200'],
             'hashtags' => ['nullable', 'string', 'max:1024'],

@@ -174,12 +174,12 @@ class PostController extends Controller
     }
 
     /** Lets OpenAI choose single or carousel and write the slides and caption. */
-    public function designWithAi(Post $post, PostFactory $factory): RedirectResponse
+    public function designWithAi(Request $request, Post $post, PostFactory $factory): RedirectResponse
     {
         abort_unless($post->status->isEditable() && $post->feed_item_id && ! $post->isVideo(), 422, 'AI design works on pending or failed posts made from feed items.');
 
         try {
-            $factory->applyAiDesign($post);
+            $factory->applyAiDesign($post, $request->input('format') === 'carousel' ? AiPostDesigner::CAROUSEL : AiPostDesigner::AUTO);
         } catch (Throwable $e) {
             return back()->with('error', $e->getMessage());
         }

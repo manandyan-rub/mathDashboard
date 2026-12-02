@@ -5,7 +5,7 @@ import Pagination from '@/Components/Pagination.vue';
 import PlatformIcon from '@/Components/PlatformIcon.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { Clapperboard, Ellipsis, ExternalLink, ImagePlus, Images, Send, Sparkles } from 'lucide-vue-next';
+import { Clapperboard, Ellipsis, ExternalLink, ImagePlus, Images, Layers, Send, Sparkles } from 'lucide-vue-next';
 import { onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 
 const props = defineProps({ items: Object, feeds: Array, rules: Array, filters: Object, aiAvailable: Boolean });
@@ -42,11 +42,15 @@ onBeforeUnmount(() => {
 });
 
 const creating = reactive({ item: null, label: '' });
-function create(item, rule, ai, as = null) {
+function create(item, rule, ai, as = null, aiFormat = 'auto') {
     openMenu.value = null;
     creating.item = item.id;
-    creating.label = as === 'video' ? 'Starting the video download…' : ai ? 'AI is reading the article and designing the post…' : 'Drawing the post…';
-    router.post(route('items.posts.store', item.id), { rule_id: rule.id, ai, as }, { onFinish: () => (creating.item = null) });
+    creating.label = as === 'video'
+        ? 'Starting the video download…'
+        : ai
+          ? aiFormat === 'carousel' ? 'AI is writing a carousel from the article…' : 'AI is reading the article and designing the post…'
+          : 'Drawing the post…';
+    router.post(route('items.posts.store', item.id), { rule_id: rule.id, ai, as, ai_format: aiFormat }, { onFinish: () => (creating.item = null) });
 }
 
 function when(date) {
@@ -162,15 +166,32 @@ function when(date) {
                                             role="menuitem"
                                             class="flex w-full items-start gap-3 rounded-xl px-2.5 py-2 text-left transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
                                             :disabled="!aiAvailable"
-                                            @click="create(item, rule, true)"
+                                            @click="create(item, rule, true, 'image', 'carousel')"
+                                        >
+                                            <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-violet-600 to-brand-500 text-white">
+                                                <Layers class="h-3.5 w-3.5" />
+                                            </span>
+                                            <span>
+                                                <span class="block text-sm font-semibold text-zinc-900">AI carousel</span>
+                                                <span class="block text-xs text-zinc-500">
+                                                    {{ aiAvailable ? 'AI turns the article into 3–8 swipeable slides.' : 'Add OPENAI_API_KEY to .env to use this.' }}
+                                                </span>
+                                            </span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            role="menuitem"
+                                            class="flex w-full items-start gap-3 rounded-xl px-2.5 py-2 text-left transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+                                            :disabled="!aiAvailable"
+                                            @click="create(item, rule, true, 'image')"
                                         >
                                             <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-violet-100 text-violet-700">
                                                 <Sparkles class="h-3.5 w-3.5" />
                                             </span>
                                             <span>
-                                                <span class="block text-sm font-semibold text-zinc-900">Create with AI</span>
+                                                <span class="block text-sm font-semibold text-zinc-900">AI decides</span>
                                                 <span class="block text-xs text-zinc-500">
-                                                    {{ aiAvailable ? 'AI reads the article and decides: one photo or a carousel.' : 'Add OPENAI_API_KEY to .env to use this.' }}
+                                                    {{ aiAvailable ? 'One photo or a carousel — whatever fits the article.' : 'Add OPENAI_API_KEY to .env to use this.' }}
                                                 </span>
                                             </span>
                                         </button>

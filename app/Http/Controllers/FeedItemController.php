@@ -47,6 +47,7 @@ class FeedItemController extends Controller
             'rule_id' => ['required', ValidationRule::exists('rules', 'id')->where('feed_id', $item->feed_id)],
             'ai' => ['boolean'],
             'as' => ['nullable', 'in:image,video'],
+            'ai_format' => ['nullable', 'in:auto,carousel'],
         ]);
 
         $useAi = $request->boolean('ai');
@@ -58,6 +59,7 @@ class FeedItemController extends Controller
         // Manual posts always wait for approval, whatever the rule says.
         $rule->auto_publish = false;
         $rule->use_ai = $useAi;
+        $rule->ai_format = $request->input('ai_format', 'auto');
 
         $importer->refreshImage($item);
         $asVideo = match ($data['as'] ?? null) {

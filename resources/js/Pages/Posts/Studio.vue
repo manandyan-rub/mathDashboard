@@ -337,7 +337,7 @@ function save(publish = false) {
     );
 }
 
-async function generateWithAi() {
+async function generateWithAi(format = 'carousel') {
     if (dirty.value) {
         const ok = await confirmDialog({
             title: 'Replace your changes?',
@@ -348,7 +348,8 @@ async function generateWithAi() {
         if (!ok) return;
     }
     busy.value = 'ai';
-    router.post(route('posts.ai', props.post.id), {}, { preserveScroll: true, onFinish: () => (busy.value = '') });
+    current.value = 0;
+    router.post(route('posts.ai', props.post.id), { format }, { preserveScroll: true, onFinish: () => (busy.value = '') });
 }
 
 // Warn before leaving with unsaved changes.
@@ -409,15 +410,26 @@ const toolOff = 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400';
                     </p>
                 </div>
                 <div v-if="editable" class="flex flex-wrap items-center gap-2">
-                    <button
-                        v-if="aiAvailable"
-                        type="button"
-                        class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-brand-500 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:opacity-90 disabled:opacity-50"
-                        :disabled="!!busy"
-                        @click="generateWithAi"
-                    >
-                        <Sparkles class="h-4 w-4" /> {{ busy === 'ai' ? 'AI is designing…' : 'Generate with AI' }}
-                    </button>
+                    <div v-if="aiAvailable" class="inline-flex overflow-hidden rounded-xl shadow-sm">
+                        <button
+                            type="button"
+                            class="inline-flex items-center gap-2 bg-gradient-to-r from-violet-600 to-brand-500 px-4 py-2.5 text-xs font-bold text-white transition hover:opacity-90 disabled:opacity-50"
+                            :disabled="!!busy"
+                            title="AI turns the article into a 3–8 slide carousel"
+                            @click="generateWithAi('carousel')"
+                        >
+                            <Sparkles class="h-4 w-4" /> {{ busy === 'ai' ? 'AI is designing…' : 'AI carousel' }}
+                        </button>
+                        <button
+                            type="button"
+                            class="border-l border-white/30 bg-brand-500 px-3 py-2.5 text-xs font-bold text-white transition hover:opacity-90 disabled:opacity-50"
+                            :disabled="!!busy"
+                            title="AI decides: one photo or a carousel"
+                            @click="generateWithAi('auto')"
+                        >
+                            AI decides
+                        </button>
+                    </div>
                     <button type="button" class="btn-secondary" :disabled="!!busy" @click="save(false)">
                         <Save class="h-4 w-4" /> {{ busy === 'save' ? 'Saving…' : 'Save' }}
                     </button>

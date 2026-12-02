@@ -32,8 +32,16 @@ class AiPostDesigner
     /**
      * @return array{format: string, caption: string, hashtags: list<string>, slides: list<array{layout_id: int, title: string, body: ?string, image_url: ?string}>}
      */
-    public function design(FeedItem $item, ?string $brand = null): array
+    /** AI chooses single or carousel. */
+    public const AUTO = 'auto';
+
+    /** Always a carousel of 3–8 slides (like cmsfly's "Generate Carousel"). */
+    public const CAROUSEL = 'carousel';
+
+    public function design(FeedItem $item, ?string $brand = null, string $format = self::AUTO): array
     {
+        $format = $format === self::CAROUSEL ? self::CAROUSEL : self::AUTO;
+
         if (! $this->available()) {
             throw new RuntimeException('Set OPENAI_API_KEY in .env to use AI.');
         }
@@ -56,12 +64,12 @@ class AiPostDesigner
                 'model' => config('services.openai.model'),
                 'temperature' => 0.4,
                 'messages' => [
-                    ['role' => 'system', 'content' => $this->systemPrompt($language)],
+                    ['role' => 'system', 'content' => $this->systemPrompt($language, $format)],
                     ['role' => 'user', 'content' => $this->userPrompt($item, $layouts, $photos, $brand)],
                 ],
                 'response_format' => [
                     'type' => 'json_schema',
-                    'json_schema' => ['name' => 'instagram_post', 'strict' => true, 'schema' => $this->schema($layouts)],
+                    'json_schema' => ['name' => 'instagram_post', 'strict' => true, 'schema' => $this->schema($layouts, $format)],
                 ],
             ]);
 
@@ -82,14 +90,26 @@ class AiPostDesigner
         return $this->normalize($design, $layouts, $photos);
     }
 
-    private function systemPrompt(string $language): string
+    private function systemPrompt(string $language, string $format = self::AUTO): string
     {
+        $formatRules = $format === self::CAROUSEL
+            ? <<<'RULES'
+Make a CAROUSEL (format "carousel") of 3 to 8 slides — never a single image:
+- Slide 1 is the cover: a short, strong headline that makes people swipe. Use a cover layout for it when there is one.
+- The middle slides each carry one distinct point from the article: a fact, a number, a quote, a key moment, context or what it means.
+- The last slide closes the story: the takeaway, what happens next, or a question for the audience. Use an outro layout for it when there is one.
+- Use as many slides as the article really supports; short articles get 3 slides, rich ones up to 8.
+RULES
+            : <<<'RULES'
+Decide the format:
+- "single": one image. Use it for short news with one main fact.
+- "carousel": 2 to 10 slides. Use it when the article has several distinct facts, numbers, quotes or steps that each deserve a slide. Most carousels have 3 to 6 slides; prefer a carousel when the article has enough substance.
+RULES;
+
         return <<<PROMPT
 You are the social media editor of a news account on Instagram. You turn one article into one Instagram post.
 
-Decide the format:
-- "single": one image. Use it for short news with one main fact.
-- "carousel": 2 to 10 slides. Use it when the article has several distinct facts, numbers, quotes or steps that each deserve a slide. Most carousels have 3 to 6 slides.
+{$formatRules}
 
 For every slide pick the layout whose description fits the slide's content, and follow that description exactly (for example, "first slide only" layouts go only on slide 1, quote layouts only hold real quotes from the article, score layouts put only the score in the title).
 
@@ -137,14 +157,14 @@ PROMPT;
         ]));
     }
 
-    private function schema(Collection $layouts): array
+    private function schema(Collection $layouts, string $format = self::AUTO): array
     {
         return [
             'type' => 'object',
             'additionalProperties' => false,
             'required' => ['format', 'caption', 'hashtags', 'slides'],
             'properties' => [
-                'format' => ['type' => 'string', 'enum' => ['single', 'carousel']],
+                'format' => ['type' => 'string', 'enum' => $format === self::CAROUSEL ? ['carousel'] : ['single', 'carousel']],
                 'caption' => ['type' => 'string'],
                 'hashtags' => ['type' => 'array', 'items' => ['type' => 'string']],
                 'slides' => [
