@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#27272a"/>
+      <stop offset="1" stop-color="#09090b"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.62" r="0.55">
+      <stop offset="0" stop-color="#f97316" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#f97316" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="a" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fdba74"/>
+      <stop offset="0.45" stop-color="#f97316"/>
+      <stop offset="1" stop-color="#ea580c"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect width="1024" height="1024" fill="url(#glow)"/>
+  <!-- the A -->
+  <path d="M250 820 L512 300 L774 820" fill="none" stroke="url(#a)" stroke-width="132" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- speed swoosh as the crossbar -->
+  <path d="M300 660 C 440 600, 600 600, 760 640" fill="none" stroke="#ffffff" stroke-width="58" stroke-linecap="round"/>
+  <path d="M150 615 L250 615" stroke="#ffffff" stroke-opacity="0.35" stroke-width="30" stroke-linecap="round"/>
+  <path d="M120 700 L215 700" stroke="#ffffff" stroke-opacity="0.2" stroke-width="30" stroke-linecap="round"/>
+  <!-- ball on top -->
+  <circle cx="512" cy="210" r="104" fill="#ffffff"/>
+  <path d="M512 150 l52 38 -20 61 h-64 l-20 -61 z" fill="#18181b"/>
+  <path d="M512 150 V106 M564 188 l42 -14 M544 249 l26 38 M480 249 l-26 38 M460 188 l-42 -14" stroke="#18181b" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="512" cy="210" r="104" fill="none" stroke="#18181b" stroke-width="10"/>
+</svg>
