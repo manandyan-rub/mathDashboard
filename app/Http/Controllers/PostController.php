@@ -119,10 +119,71 @@ class PostController extends Controller
         return back()->with('success', $slidesChanged ? 'Saved and redrawn.' : 'Caption saved.');
     }
 
-    public function publish(Post $post, PostFactory $factory): RedirectResponse
+    /**
+     * What the TikTok publish dialog needs: who it posts as, the privacy
+     * levels and interactions TikTok allows for this creator right now.
+     */
+    public function tiktokInfo(Post $post, \App\Services\TikTokPublisher $tiktok): \Illuminate\Http\JsonResponse
+    {
+        $account = $post->instagramAccount;
+        abort_unless($account?->isTikTok(), 422, 'This post is not for a TikTok account.');
+
+        try {
+            $info = $tiktok->creatorInfo($account);
+        } catch (\Throwable $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            ...$info,
+            'duration' => $post->isVideo() ? ($post->video_meta['duration'] ?? null) : null,
+        ]);
+    }
+
+    public function publish(Request $request, Post $post, PostFactory $factory): RedirectResponse
     {
         if (! $post->status->canPublish()) {
             return back()->with('error', 'This post is already queued or published.');
+        }
+
+        // TikTok posts are published with the choices made in the publish
+        // dialog (TikTok requires them for every post).
+        if ($post->instagramAccount?->isTikTok() && $request->has('tiktok')) {
+            $data = $request->validate([
+                'tiktok.privacy_level' => ['required', 'in:PUBLIC_TO_EVERYONE,MUTUAL_FOLLOW_FRIENDS,FOLLOWER_OF_CREATOR,SELF_ONLY'],
+                'tiktok.allow_comment' => ['boolean'],
+                'tiktok.allow_duet' => ['boolean'],
+                'tiktok.allow_stitch' => ['boolean'],
+                'tiktok.disclose' => ['boolean'],
+                'tiktok.brand_organic_toggle' => ['boolean'],
+                'tiktok.brand_content_toggle' => ['boolean'],
+                'caption' => ['required', 'string', 'max:'.($post->isVideo() ? 2200 : 4000)],
+            ], [
+                'tiktok.privacy_level.required' => 'Choose who can view this post.',
+            ]);
+            $t = $data['tiktok'];
+            $disclose = (bool) ($t['disclose'] ?? false);
+            $organic = $disclose && ($t['brand_organic_toggle'] ?? false);
+            $branded = $disclose && ($t['brand_content_toggle'] ?? false);
+
+            if ($disclose && ! $organic && ! $branded) {
+                return back()->with('error', 'You need to indicate if your content promotes yourself, a third party, or both.');
+            }
+            if ($branded && $t['privacy_level'] === 'SELF_ONLY') {
+                return back()->with('error', 'Branded content visibility cannot be set to private.');
+            }
+
+            $post->update([
+                'caption' => $data['caption'],
+                'tiktok_options' => [
+                    'privacy_level' => $t['privacy_level'],
+                    'allow_comment' => (bool) ($t['allow_comment'] ?? false),
+                    'allow_duet' => (bool) ($t['allow_duet'] ?? false),
+                    'allow_stitch' => (bool) ($t['allow_stitch'] ?? false),
+                    'brand_organic_toggle' => $organic,
+                    'brand_content_toggle' => $branded,
+                ],
+            ]);
         }
 
         if ($post->isVideo() && ! $post->video_url) {
@@ -138,7 +199,9 @@ class PostController extends Controller
 
         $factory->queue($post);
 
-        return back()->with('success', 'Queued for publishing.');
+        return back()->with('success', $post->instagramAccount?->isTikTok()
+            ? 'Sent to TikTok. It may take a few minutes for TikTok to process it and show it on your profile.'
+            : 'Queued for publishing.');
     }
 
     /** Redraws all slides, optionally with one layout for every slide. */

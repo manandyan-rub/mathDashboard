@@ -124,6 +124,8 @@ class TikTokPublisher
             'creator_avatar_url' => $data['creator_avatar_url'] ?? null,
             'privacy_level_options' => array_values($data['privacy_level_options'] ?? []),
             'comment_disabled' => (bool) ($data['comment_disabled'] ?? false),
+            'duet_disabled' => (bool) ($data['duet_disabled'] ?? false),
+            'stitch_disabled' => (bool) ($data['stitch_disabled'] ?? false),
             'max_video_post_duration_sec' => $data['max_video_post_duration_sec'] ?? null,
         ];
     }
@@ -135,27 +137,24 @@ class TikTokPublisher
      * @param  list<string>  $imageUrls
      * @return array{id: string, permalink: ?string, note: ?string}
      */
-    public function publishPhotos(InstagramAccount $account, array $imageUrls, string $title, string $description): array
+    public function publishPhotos(InstagramAccount $account, array $imageUrls, string $title, string $description, ?array $choices = null): array
     {
         if ($imageUrls === [] || count($imageUrls) > 35) {
             throw new RuntimeException('A TikTok photo post needs 1 to 35 images.');
         }
 
         $this->ensureFreshToken($account);
-
-        $privacy = $account->setting('privacy_level', 'SELF_ONLY');
-        $options = $account->setting('privacy_options', []);
-        if ($options && ! in_array($privacy, $options, true)) {
-            throw new RuntimeException("TikTok no longer allows the privacy \"{$privacy}\" for this account. Pick another one in the account settings.");
-        }
+        $o = $this->options($account, $this->creatorInfo($account), $choices);
 
         $data = $this->data($this->client($account)->post($this->api('/post/publish/content/init/'), [
             'post_info' => [
                 'title' => Str::limit($title, config('tiktok.title_max_length') - 1, '…'),
                 'description' => mb_substr($description, 0, config('tiktok.description_max_length')),
-                'privacy_level' => $privacy,
-                'disable_comment' => (bool) $account->setting('disable_comment', false),
+                'privacy_level' => $o['privacy_level'],
+                'disable_comment' => $o['disable_comment'],
                 'auto_add_music' => (bool) $account->setting('auto_add_music', true),
+                'brand_organic_toggle' => $o['brand_organic_toggle'],
+                'brand_content_toggle' => $o['brand_content_toggle'],
             ],
             'source_info' => [
                 'source' => 'PULL_FROM_URL',
@@ -180,7 +179,7 @@ class TikTokPublisher
      *
      * @return array{id: string, permalink: ?string, note: ?string}
      */
-    public function publishVideo(InstagramAccount $account, string $videoUrl, string $caption, ?float $durationSeconds = null): array
+    public function publishVideo(InstagramAccount $account, string $videoUrl, string $caption, ?float $durationSeconds = null, ?array $choices = null): array
     {
         $this->ensureFreshToken($account);
 
@@ -190,18 +189,17 @@ class TikTokPublisher
             throw new RuntimeException("TikTok allows videos up to {$max} seconds for this account; this one is ".round($durationSeconds).' seconds.');
         }
 
-        $privacy = $account->setting('privacy_level', 'SELF_ONLY');
-        if ($info['privacy_level_options'] && ! in_array($privacy, $info['privacy_level_options'], true)) {
-            throw new RuntimeException("TikTok no longer allows the privacy \"{$privacy}\" for this account. Pick another one in the account settings.");
-        }
+        $o = $this->options($account, $info, $choices);
 
         $data = $this->data($this->client($account)->post($this->api('/post/publish/video/init/'), [
             'post_info' => [
                 'title' => mb_substr($caption, 0, 2200),
-                'privacy_level' => $privacy,
-                'disable_comment' => (bool) $account->setting('disable_comment', false),
-                'disable_duet' => false,
-                'disable_stitch' => false,
+                'privacy_level' => $o['privacy_level'],
+                'disable_comment' => $o['disable_comment'],
+                'disable_duet' => $o['disable_duet'],
+                'disable_stitch' => $o['disable_stitch'],
+                'brand_organic_toggle' => $o['brand_organic_toggle'],
+                'brand_content_toggle' => $o['brand_content_toggle'],
                 'video_cover_timestamp_ms' => 1000,
             ],
             'source_info' => [
@@ -219,6 +217,37 @@ class TikTokPublisher
     }
 
     /** @return array{id: string, permalink: ?string, note: ?string} */
+    /**
+     * The settings for one post: what the user chose in the publish dialog,
+     * or (for automatic posting) the account's defaults. Interactions the
+     * creator turned off in TikTok stay off.
+     *
+     * @return array{privacy_level: string, disable_comment: bool, disable_duet: bool, disable_stitch: bool, brand_organic_toggle: bool, brand_content_toggle: bool}
+     */
+    private function options(InstagramAccount $account, array $info, ?array $choices): array
+    {
+        $privacy = $choices['privacy_level'] ?? $account->setting('privacy_level', 'SELF_ONLY');
+        if ($info['privacy_level_options'] && ! in_array($privacy, $info['privacy_level_options'], true)) {
+            throw new RuntimeException("TikTok does not allow the privacy \"{$privacy}\" for this account. Choose another one.");
+        }
+
+        $branded = (bool) ($choices['brand_content_toggle'] ?? false);
+        if ($branded && $privacy === 'SELF_ONLY') {
+            throw new RuntimeException('Branded content can\'t be private ("Only me"). Choose another privacy level.');
+        }
+
+        $allow = fn (string $what, bool $default) => $choices !== null ? (bool) ($choices["allow_{$what}"] ?? false) : $default;
+
+        return [
+            'privacy_level' => $privacy,
+            'disable_comment' => $info['comment_disabled'] || ! $allow('comment', ! $account->setting('disable_comment', false)),
+            'disable_duet' => $info['duet_disabled'] || ! $allow('duet', true),
+            'disable_stitch' => $info['stitch_disabled'] || ! $allow('stitch', true),
+            'brand_organic_toggle' => (bool) ($choices['brand_organic_toggle'] ?? false),
+            'brand_content_toggle' => $branded,
+        ];
+    }
+
     private function waitForPublish(InstagramAccount $account, string $publishId, string $kind = 'photo', int $attempts = 40): array
     {
         for ($attempt = 0; $attempt < $attempts; $attempt++) {

@@ -7,6 +7,7 @@ import Pagination from '@/Components/Pagination.vue';
 import PlatformIcon from '@/Components/PlatformIcon.vue';
 import PostEditor from '@/Components/PostEditor.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
+import TikTokPublishDialog from '@/Components/TikTokPublishDialog.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ChevronLeft, ChevronRight, Clapperboard, Download, ExternalLink, Layers, LayoutTemplate, Pencil, Send, Sparkles, Trash2 } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
@@ -58,6 +59,13 @@ function askAi(post) {
 }
 
 const editing = ref(null);
+
+// TikTok posts go through the TikTok publish dialog (privacy, interactions, disclosure).
+const tiktokPost = ref(null);
+function publish(post) {
+    if (post.instagram_account?.platform === 'tiktok') tiktokPost.value = post;
+    else act('posts.publish', post, {}, 'Queuing…');
+}
 
 async function destroy(post) {
     const published = post.status === 'published';
@@ -228,7 +236,7 @@ onBeforeUnmount(() => clearInterval(poll));
 
                         <div class="mt-auto flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-3">
                             <template v-if="editable(post)">
-                                <button type="button" class="btn-primary" :disabled="busy === post.id" @click="act('posts.publish', post, {}, 'Queuing…')">
+                                <button type="button" class="btn-primary" :disabled="busy === post.id" @click="publish(post)">
                                     <Send class="h-3.5 w-3.5" /> {{ post.status === 'failed' ? 'Retry' : 'Publish' }}
                                 </button>
                                 <Link v-if="post.media_type !== 'video'" :href="route('posts.studio', post.id)" class="btn-secondary">
@@ -274,6 +282,7 @@ onBeforeUnmount(() => clearInterval(poll));
         </div>
 
         <PostEditor :post="editing" :layouts="layouts" @close="editing = null" />
+        <TikTokPublishDialog :post="tiktokPost" @close="tiktokPost = null" />
         <LayoutPicker
             :open="pickerPost !== null"
             :layouts="layouts"

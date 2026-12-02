@@ -67,6 +67,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/posts/{post}/photos', [PostController::class, 'uploadPhoto'])->name('posts.photos.store');
     Route::patch('/posts/{post}', [PostController::class, 'update'])->name('posts.update');
     Route::post('/posts/{post}/publish', [PostController::class, 'publish'])->name('posts.publish');
+    Route::get('/posts/{post}/tiktok', [PostController::class, 'tiktokInfo'])->name('posts.tiktok');
     Route::post('/posts/{post}/regenerate', [PostController::class, 'regenerate'])->name('posts.regenerate');
     Route::post('/posts/{post}/ai', [PostController::class, 'designWithAi'])->name('posts.ai');
     Route::delete('/posts/{post}', [PostController::class, 'destroy'])->name('posts.destroy');

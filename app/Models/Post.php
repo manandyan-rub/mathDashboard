@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Storage;
  * single-image post or 2–10 for a carousel: {layout_id, title, body, image_url}.
  * `images` holds the rendered JPEG of each slide, in the same order.
  */
-#[Fillable(['feed_item_id', 'rule_id', 'instagram_account_id', 'layout_id', 'media_type', 'title', 'source_url', 'video_path', 'video_meta', 'reel_status', 'reel_path', 'reel_settings', 'reel_error', 'caption', 'slides', 'images', 'ai_designed', 'image_path', 'status', 'ig_media_id', 'permalink', 'error', 'published_at'])]
+#[Fillable(['feed_item_id', 'rule_id', 'instagram_account_id', 'layout_id', 'media_type', 'title', 'source_url', 'video_path', 'video_meta', 'reel_status', 'reel_path', 'reel_settings', 'reel_error', 'tiktok_options', 'caption', 'slides', 'images', 'ai_designed', 'image_path', 'status', 'ig_media_id', 'permalink', 'error', 'published_at'])]
 class Post extends Model
 {
     public const MAX_SLIDES = 10;
@@ -36,6 +36,7 @@ class Post extends Model
             'ai_designed' => 'boolean',
             'video_meta' => 'array',
             'reel_settings' => 'array',
+            'tiktok_options' => 'array',
         ];
     }
 

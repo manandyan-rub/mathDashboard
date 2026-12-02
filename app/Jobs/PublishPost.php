@@ -77,13 +77,14 @@ class PublishPost implements ShouldQueue
         try {
             $urls = $post->isVideo() ? [] : $post->publicImageUrls();
             $result = match (true) {
-                $post->isVideo() && $account->isTikTok() => $tiktok->publishVideo($account, $post->publicVideoUrl(), $post->caption, $post->video_meta['duration'] ?? null),
+                $post->isVideo() && $account->isTikTok() => $tiktok->publishVideo($account, $post->publicVideoUrl(), $post->caption, $post->video_meta['duration'] ?? null, $post->tiktok_options),
                 $post->isVideo() => $publisher->publishReel($account, $post->publicVideoUrl(), $post->caption),
                 $account->isTikTok() => $tiktok->publishPhotos(
                     $account,
                     $urls,
                     (string) ($post->slides[0]['title'] ?? $post->display_title),
                     $post->caption,
+                    $post->tiktok_options,
                 ),
                 count($urls) > 1 => $publisher->publishCarousel($account, $urls, $post->caption),
                 default => $publisher->publishImage($account, $urls[0], $post->caption),
