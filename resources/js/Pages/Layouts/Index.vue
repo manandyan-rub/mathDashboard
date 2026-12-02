@@ -14,6 +14,11 @@ const html = (layout) =>
     renderSlideHtml(layout.template, { title: props.sampleTitle, body: props.sampleBody, brand: props.sampleBrand, image: SAMPLE_PHOTO, grayscale: layout.grayscale });
 
 const importing = ref(false);
+function importChess() {
+    importing.value = true;
+    router.post(route('layouts.import-chess'), {}, { onFinish: () => (importing.value = false) });
+}
+
 function importSport() {
     importing.value = true;
     router.post(route('layouts.import-sport'), {}, { onFinish: () => (importing.value = false) });
@@ -28,6 +33,9 @@ function importSport() {
             <PageHeader title="Layouts" subtitle="HTML slide templates, the same format as cmsfly-postable. Drawn at 468×585 and saved as 1080×1350.">
                 <button type="button" class="btn-secondary" :disabled="importing" @click="importSport">
                     {{ importing ? 'Importing…' : 'Import sport layouts' }}
+                </button>
+                <button type="button" class="btn-secondary" :disabled="importing" @click="importChess">
+                    Import chess layouts
                 </button>
                 <Link :href="route('layouts.create')" class="btn-primary">New layout</Link>
             </PageHeader>

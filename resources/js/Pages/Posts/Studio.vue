@@ -111,6 +111,7 @@ const layout = computed(() => layoutById.value[slide.value?.layout_id] ?? props.
 function render(s, editable = false, template = null) {
     const l = template ?? layoutById.value[s.layout_id] ?? props.layouts[0];
     return renderSlideHtml(l?.template ?? '', {
+        number: slides.value.indexOf(s) + 1,
         title: s.title,
         body: s.body,
         brand: props.brand,

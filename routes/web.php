@@ -41,6 +41,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::post('/layouts/preview', [LayoutController::class, 'preview'])->name('layouts.preview');
     Route::post('/layouts/import-sport', [LayoutController::class, 'importSport'])->name('layouts.import-sport');
+    Route::post('/layouts/import-chess', [LayoutController::class, 'importChess'])->name('layouts.import-chess');
     Route::get('/layouts/{layout}/thumbnail', [LayoutController::class, 'thumbnail'])->name('layouts.thumbnail');
     Route::resource('layouts', LayoutController::class)->except('show');
 

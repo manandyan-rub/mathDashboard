@@ -8,7 +8,9 @@
  *
  * Template syntax (compatible with cmsfly-postable layouts):
  *   :title  :body  :brand   text placeholders
+ *   :number                 slide position in the carousel (01, 02, …)
  *   src=":image"            the slide photo
+ *   src="asset:path.jpg"    a fixed layout image from public/layout-assets/
  *   {{image}} {{no-image}} {{body}} {{overlay}} {{no-overlay}}   blocks
  */
 
@@ -78,6 +80,10 @@ export function renderSlideHtml(template, data) {
     const title = o.show_title ? String(data.title ?? '') : null;
 
     let markup = String(template || '');
+    // Layout images: src="asset:chess/king.jpg" → /layout-assets/chess/king.jpg
+    // (or a file:// path when the server draws the slide).
+    const assetBase = String(data.assetBase ?? '/layout-assets').replace(/\/$/, '');
+    markup = markup.replace(/\basset:([A-Za-z0-9_\-./]+)/g, (_, path) => `${assetBase}/${path.replace(/\.\.+/g, '.')}`);
     markup = section(markup, 'body', body !== null);
     markup = section(markup, 'image', Boolean(image));
     markup = section(markup, 'no-image', !image);
@@ -118,7 +124,7 @@ export function renderSlideHtml(template, data) {
 
     for (const node of textNodes) {
         const text = node.textContent;
-        if (!/:(brand|title|body)/.test(text)) continue;
+        if (!/:(brand|title|body|number)/.test(text)) continue;
 
         if (text.includes(':brand')) {
             const fragment = document.createDocumentFragment();
@@ -137,7 +143,9 @@ export function renderSlideHtml(template, data) {
         }
 
         const upper = node.parentElement?.closest('[style*="text-transform"]')?.style.textTransform === 'uppercase';
-        node.textContent = text.replace(/:(title|body)/g, (_, f) => {
+        node.textContent = text.replace(/:(title|body|number)/g, (_, f) => {
+            // :number is the slide's position in the carousel: 01, 02, …
+            if (f === 'number') return data.number ? String(data.number).padStart(2, '0') : '';
             const v = f === 'title' ? String(title ?? '') : String(body ?? '');
             return f === 'title' && upper ? v.replace(/և/g, 'եվ') : v;
         });

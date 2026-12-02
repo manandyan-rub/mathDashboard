@@ -73,6 +73,14 @@ class LayoutController extends Controller
         return to_route('layouts.index')->with('success', 'Layout deleted.');
     }
 
+    public function importChess(): RedirectResponse
+    {
+        app(\Database\Seeders\ChessLayoutSeeder::class)->run();
+        Layout::where('slug', 'like', 'chess-%')->get()->each(fn (Layout $layout) => WarmLayoutThumbnail::dispatch($layout));
+
+        return back()->with('success', 'Chess layouts imported (10 layouts with black-and-white chess photos).');
+    }
+
     public function importSport(): RedirectResponse
     {
         app(SportLayoutSeeder::class)->run();

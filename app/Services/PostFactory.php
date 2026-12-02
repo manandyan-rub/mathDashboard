@@ -174,6 +174,7 @@ class PostFactory
                     brand: $brand,
                     grayscale: $layout->grayscale,
                     options: (array) ($slide['options'] ?? []),
+                    number: $i + 1,
                 );
 
                 $path = 'posts/'.$post->id.'-'.($i + 1).'-'.Str::random(8).'.jpg';

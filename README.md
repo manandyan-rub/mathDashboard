@@ -333,6 +333,13 @@ Many feeds include only a short summary. Give the feed a **body selector** (e.g.
 
 A layout is an HTML snippet with inline styles, designed for a **468×585** box (4:5). The server renders it with headless Chrome at 2.3× and saves a **1080×1350** JPEG. The format is the same as cmsfly-postable's, so layouts can be copied between the two.
 
+### Included layout sets
+
+- **Sport** (14): the cmsfly-playground sport layouts — *Layouts → Import sport layouts*.
+- **Chess** (10): clean off-white slides with big navy headlines, teal accents, the slide number and black-and-white chess photos (king, queen, knights, board) — *Layouts → Import chess layouts*. The photos are CC0 from Wikimedia Commons; sources are in `public/layout-assets/chess/CREDITS.md`.
+
+The AI chooses from all **active** layouts. Turn off a set you don't want mixed into a carousel (layout → *Active*).
+
 ### Placeholders and blocks
 
 | Syntax | Meaning |
@@ -344,6 +351,8 @@ A layout is an HTML snippet with inline styles, designed for a **468×585** box 
 | `{{image}}…{{/image}}` | only when the slide has a photo |
 | `{{no-image}}…{{/no-image}}` | only when it has no photo (e.g. a gradient background) |
 | `{{body}}…{{/body}}` | only when the slide has body text |
+| `:number` | the slide's position in the carousel: `01`, `02`, … |
+| `src="asset:chess/king.jpg"` | a fixed image of the layout, from `public/layout-assets/` |
 | `{{overlay}}…{{/overlay}}` | photo version used when "Black-and-white photo" is on |
 | `{{no-overlay}}…{{/no-overlay}}` | photo version used when it is off |
 

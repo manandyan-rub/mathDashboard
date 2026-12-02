@@ -43,6 +43,7 @@ class SlideRenderer
         string $brand = '',
         bool $grayscale = true,
         array $options = [],
+        int $number = 1,
     ): string {
         $image = $imageUrl ? $this->imageDataUri($imageUrl) : null;
 
@@ -54,6 +55,8 @@ class SlideRenderer
             'grayscale' => $grayscale,
             'options' => (object) $options,
             'editable' => false,
+            'number' => $number,
+            'assetBase' => 'file://'.public_path('layout-assets'),
         ]));
     }
 
