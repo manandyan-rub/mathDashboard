@@ -39,6 +39,7 @@ defineProps({ rules: Array, ready: Boolean });
                                 </div>
                             </div>
                             <span v-if="rule.use_ai" class="rounded-md border border-violet-200 bg-violet-50 px-2 py-0.5 text-[11px] font-bold text-violet-700">{{ rule.ai_format === 'carousel' ? 'AI carousel' : 'AI design' }}</span>
+                            <span v-if="rule.use_ai && rule.group_stories" class="rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-700">Combines sources</span>
                             <span class="rounded-full px-2 py-0.5 text-xs font-medium" :class="rule.auto_publish ? 'bg-brand-100 text-brand-800' : 'bg-zinc-100 text-zinc-700'">
                                 {{ rule.auto_publish ? 'Publishes automatically' : 'Needs approval' }}
                             </span>

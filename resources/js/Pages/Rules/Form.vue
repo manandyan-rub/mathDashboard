@@ -25,6 +25,7 @@ const form = useForm({
     auto_publish: props.rule?.auto_publish ?? false,
     use_ai: props.rule?.use_ai ?? false,
     ai_format: props.rule?.ai_format ?? 'auto',
+    group_stories: props.rule?.group_stories ?? false,
     videos_as_reels: props.rule?.videos_as_reels ?? true,
     caption_template: props.rule?.caption_template ?? props.defaultCaption,
     hashtags: props.rule?.hashtags ?? '',
@@ -138,6 +139,12 @@ async function destroy() {
                                 <span class="block text-[11px] text-zinc-500">{{ opt.hint }}</span>
                             </button>
                         </div>
+                        <Toggle
+                            v-if="form.use_ai"
+                            v-model="form.group_stories"
+                            label="Combine sources on the same story"
+                            hint="When other feeds report the same event (in any language), wait a while and make ONE post that combines them all instead of one post per article. Posts built from several sources count as original on Instagram; one-article reposts don't."
+                        />
                         <Toggle
                             v-model="form.videos_as_reels"
                             label="Videos become Reels / TikTok videos"

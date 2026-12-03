@@ -9,6 +9,8 @@ use App\Models\FeedItem;
 use App\Models\Layout;
 use App\Models\Post;
 use App\Models\Rule;
+use App\Models\Story;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -59,13 +61,87 @@ class PostFactory
             'status' => PostStatus::Pending,
         ]);
 
+        return $this->designRenderAndQueue($post, $rule, $rule->use_ai);
+    }
+
+    /**
+     * Creates one post for a whole story (all the articles about the same
+     * event) under a "group stories" rule, unless that account already has
+     * a post for the story or for one of its articles. AI combines the
+     * sources; without AI the main article's slide is used and the post
+     * waits for approval.
+     */
+    public function fromStory(Story $story, Rule $rule): ?Post
+    {
+        $items = $story->items()->with('feed')->get();
+        $primary = $items->firstWhere('feed_id', $rule->feed_id);
+        if (! $primary) {
+            return null;
+        }
+
+        $exists = Post::query()
+            ->where('instagram_account_id', $rule->instagram_account_id)
+            ->where(fn ($q) => $q->where('story_id', $story->id)->orWhereIn('feed_item_id', $items->pluck('id')))
+            ->exists();
+
+        if ($exists) {
+            return null;
+        }
+
+        $post = Post::create([
+            'feed_item_id' => $primary->id,
+            'story_id' => $story->id,
+            'rule_id' => $rule->id,
+            'instagram_account_id' => $rule->instagram_account_id,
+            'layout_id' => $rule->layout_id,
+            'caption' => $this->captions->build($primary, $rule),
+            'slides' => $this->defaultSlides($primary, $rule->layout),
+            'status' => PostStatus::Pending,
+        ]);
+
+        return $this->designRenderAndQueue($post, $rule, true);
+    }
+
+    /**
+     * The articles a post is made from: for a story post, the main article
+     * first and then the story's other articles (one per feed, oldest first).
+     *
+     * @return Collection<int, FeedItem>
+     */
+    public function sources(Post $post): Collection
+    {
+        $post->loadMissing('feedItem.feed');
+        $primary = $post->feedItem;
+
+        if (! $post->story_id) {
+            return collect([$primary]);
+        }
+
+        $others = FeedItem::query()->with('feed')
+            ->where('story_id', $post->story_id)
+            ->whereKeyNot($primary->id)
+            ->orderBy('published_at')->orderBy('id')
+            ->get()
+            ->unique('feed_id')
+            ->reject(fn (FeedItem $i) => $i->feed_id === $primary->feed_id);
+
+        return collect([$primary])
+            ->concat($others)
+            ->take(max(1, (int) config('services.stories.max_sources')))
+            ->values();
+    }
+
+    private function designRenderAndQueue(Post $post, Rule $rule, bool $useAi): Post
+    {
         $aiError = null;
-        if ($rule->use_ai && $this->designer->available()) {
+        if ($useAi && $this->designer->available()) {
             try {
                 $this->applyAiDesign($post, $rule->ai_format ?? AiPostDesigner::AUTO);
             } catch (Throwable $e) {
                 $aiError = 'AI could not design this post ('.$e->getMessage().'), so it uses the rule\'s layout.';
             }
+        } elseif ($useAi && $post->story_id) {
+            $aiError = 'Combining sources needs OPENAI_API_KEY, so this post only uses the main article and its rule layout.';
         }
 
         if (! $this->renderSlides($post)) {
@@ -118,18 +194,22 @@ class PostFactory
         ]];
     }
 
-    /** Asks OpenAI for the slides and caption. Throws when it fails. */
+    /**
+     * Asks OpenAI for the slides and caption — from all the story's sources
+     * when the post belongs to a story. Throws when it fails.
+     */
     public function applyAiDesign(Post $post, string $format = AiPostDesigner::AUTO): void
     {
         $post->loadMissing('feedItem.feed', 'rule', 'instagramAccount');
 
-        $design = $this->designer->design($post->feedItem, $post->instagramAccount?->brandName(), $format);
+        $design = $this->designer->design($this->sources($post), $post->instagramAccount?->brandName(), $format);
 
         $post->update([
             'slides' => $design['slides'],
-            'caption' => $this->captions->build($post->feedItem, $post->rule, $design['caption'], $design['hashtags']),
+            'caption' => $this->captions->build($post->feedItem, $post->rule, $design['caption'], $design['hashtags'], $design['headline'] ?? null),
             'layout_id' => $design['slides'][0]['layout_id'],
             'ai_designed' => true,
+            'ai_angle' => ($design['angle'] ?? '') ?: null,
         ]);
     }
 

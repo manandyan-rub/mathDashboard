@@ -162,8 +162,11 @@ onBeforeUnmount(() => clearInterval(poll));
                             <span v-else-if="post.image_urls?.length > 1" class="inline-flex items-center gap-1 rounded-md bg-zinc-900/80 px-2 py-1 text-[11px] font-bold text-white">
                                 <Layers class="h-3 w-3" /> {{ slideIndex(post) + 1 }} / {{ post.image_urls.length }}
                             </span>
-                            <span v-if="post.ai_designed" class="inline-flex items-center gap-1 rounded-md bg-violet-600/90 px-2 py-1 text-[11px] font-bold text-white">
+                            <span v-if="post.ai_designed" class="inline-flex items-center gap-1 rounded-md bg-violet-600/90 px-2 py-1 text-[11px] font-bold text-white" :title="post.ai_angle ? 'Angle: ' + post.ai_angle : null">
                                 <Sparkles class="h-3 w-3" /> AI
+                            </span>
+                            <span v-if="post.story_id" class="inline-flex items-center gap-1 rounded-md bg-sky-600/90 px-2 py-1 text-[11px] font-bold text-white" title="Combines several sources on the same story">
+                                Story
                             </span>
                         </div>
 
