@@ -102,7 +102,7 @@ After signing in you get a sidebar with these pages:
 - **Feed Items** — everything read from your feeds, searchable and filterable. The **⋯** menu on each item offers **Create with AI** (AI decides photo or carousel) and **Create post** (one photo with the rule's layout), for each account that has a rule for that feed.
 - **RSS Feeds** — add RSS/Atom feeds or Telegram channels, **Test feed** (shows the first items exactly as the app reads them, with the photos it found), set CSS selectors, **Check now**.
 - **Rules** — connect a feed to an account and a layout; caption template, hashtags, "Let AI design each post", "Publish automatically".
-- **Layouts** — gallery of slide templates with previews; edit the HTML with a live preview; duplicate; import the sport layouts.
+- **Layouts** — gallery of slide templates with previews; design them in the visual editor (drag, resize, snap, layers) or edit the HTML with a live preview; duplicate; import the sport layouts.
 - **Accounts** — Instagram and TikTok accounts: test the connection, extend/refresh logins, set the brand name shown on images, TikTok privacy settings, and the TikTok setup checklist.
 
 The app's name comes from `APP_NAME` in `.env` (default "ArmSport").
@@ -349,7 +349,23 @@ Many feeds include only a short summary. Give the feed a **body selector** (e.g.
 
 ## Layouts: designing the post images
 
-A layout is an HTML snippet with inline styles, designed for a **468×585** box (4:5). The server renders it with headless Chrome at 2.3× and saves a **1080×1350** JPEG. The format is the same as cmsfly-postable's, so layouts can be copied between the two.
+A layout is an HTML snippet with inline styles, designed for a **468×585** box (4:5) — written by hand or made in the visual editor. The server renders it with headless Chrome at 2.3× and saves a **1080×1350** JPEG. The format is the same as cmsfly-postable's, so layouts can be copied between the two.
+
+### The visual editor
+
+*Layouts → New layout* opens a Canva-style editor. Pick a starting point (photo with headline, text-only cover, photo on top, highlighted headline, quote card or blank), then:
+
+- **Add** the post's title, text, brand and slide number, fixed text, the post photo, rectangles, circles, lines, a dark **shade** (gradient) for readable text over photos, and uploaded logos or pictures.
+- **Drag, resize and rotate** on the slide. Layers snap to the slide's edges and center and to each other, with distance guides. `Shift` keeps proportions, arrows nudge (1px, `Shift` 10px), `Ctrl+D` duplicates, `Del` removes, `Ctrl+Z` / `Ctrl+Shift+Z` undo and redo, `[` `]` change the order.
+- **Style** each layer on the right: font size, weight, line height, letter spacing, uppercase, alignment, where long text grows from (top, middle or bottom), text color, a highlight bar behind the lines, a box background, shadows, gradients, borders, corners, opacity, and the photo's focus point.
+- **Show a layer only with or without a photo**, so one layout works for both (for example a text-only cover when the article has no photo — see *Written for Instagram's originality rules*).
+- **Guides** mark a 24px safe margin and the strips Instagram cuts off in the profile grid (it shows posts at 3:4).
+
+Preview it with the sample photo on or off, in black and white, and with your own sample texts. The editor builds a normal HTML template from the layers, so the Studio, the AI and the server draw it exactly like any other layout; the design itself is saved too, so the layout opens in the editor again. The *HTML* tab shows the generated code; editing it by hand turns the layout into an HTML-only one.
+
+Uploaded images go to `public/layout-assets/uploads/` (PNG, JPG or WebP, up to 5 MB). Keep that folder when you redeploy.
+
+Layouts written in HTML (like the included sets) keep opening in the *HTML* tab; the visual editor can't read arbitrary HTML.
 
 ### Included layout sets
 

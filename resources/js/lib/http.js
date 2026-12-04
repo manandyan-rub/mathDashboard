@@ -54,3 +54,30 @@ export async function postForBlob(url, body, signal) {
 
     return response.blob();
 }
+
+/** GET JSON from a Laravel route; throws with the server's message. */
+export async function getJson(url) {
+    const response = await fetch(url, {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.message || `Request failed (${response.status})`);
+    return data;
+}
+
+/** POST a FormData (file upload) and return the parsed JSON body. */
+export async function postForm(url, formData) {
+    const response = await fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json', 'X-XSRF-TOKEN': xsrfToken(), 'X-Requested-With': 'XMLHttpRequest' },
+        body: formData,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        const firstError = data.errors ? Object.values(data.errors)[0]?.[0] : null;
+        throw new Error(firstError || data.message || `Request failed (${response.status})`);
+    }
+    return data;
+}

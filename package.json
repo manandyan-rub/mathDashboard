@@ -23,6 +23,7 @@
         "@laravel/multiplex": "^0.4.1"
     },
     "dependencies": {
-        "lucide-vue-next": "^0.577.0"
+        "lucide-vue-next": "^0.577.0",
+        "moveable": "^0.53.0"
     }
 }
