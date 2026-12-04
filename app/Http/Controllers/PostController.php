@@ -201,7 +201,7 @@ class PostController extends Controller
 
         return back()->with('success', $post->instagramAccount?->isTikTok()
             ? 'Sent to TikTok. It may take a few minutes for TikTok to process it and show it on your profile.'
-            : 'Queued for publishing.');
+            : 'Queued for publishing to '.($post->instagramAccount?->platformLabel() ?? 'Instagram').'.');
     }
 
     /** Redraws all slides, optionally with one layout for every slide. */
@@ -317,11 +317,14 @@ class PostController extends Controller
             return back()->with('error', 'Wait until preparing or publishing finishes before deleting.');
         }
 
-        $fromInstagram = $request->boolean('from_instagram') && $post->status === PostStatus::Published && $post->ig_media_id && ! $post->instagramAccount?->isTikTok();
+        $account = $post->instagramAccount;
+        $network = $account?->platformLabel() ?? 'Instagram';
+        $fromInstagram = $request->boolean('from_instagram') && $post->status === PostStatus::Published && $post->ig_media_id && \App\Services\Social\Platforms::canDelete($account?->platform);
 
         if ($fromInstagram) {
             try {
-                $publisher->deleteMedia($post->instagramAccount, $post->ig_media_id);
+                $other = \App\Services\Social\Platforms::publisher($account->platform);
+                $other ? $other->delete($account, $post) : $publisher->deleteMedia($account, $post->ig_media_id);
             } catch (Throwable $e) {
                 // Keep the post here, so it can be tried again.
                 return back()->with('error', $e->getMessage());
@@ -340,8 +343,8 @@ class PostController extends Controller
         \App\Services\VideoStorage::release($video);
 
         return back()->with('success', match (true) {
-            (bool) $fromInstagram => 'Post deleted here and on Instagram.',
-            $post->status === PostStatus::Published => 'Removed from this app. The post is still on Instagram.',
+            (bool) $fromInstagram => "Post deleted here and on {$network}.",
+            $post->status === PostStatus::Published => "Removed from this app. The post is still on {$network}.",
             default => 'Post deleted.',
         });
     }

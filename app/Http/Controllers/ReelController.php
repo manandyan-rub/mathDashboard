@@ -103,7 +103,7 @@ PROMPT;
         return $disk->download($path, ($post->isVideo() ? $name : "{$name}-reel").'.mp4');
     }
 
-    /** Turns the reel into video posts (Instagram Reel / TikTok video) waiting for approval. */
+    /** Turns the reel into video posts (Instagram Reel, TikTok, Facebook, Threads, Telegram, X) waiting for approval. */
     public function publish(Request $request, Post $post, ReelRenderer $renderer): RedirectResponse
     {
         abort_unless($post->reel_status === 'ready' && $post->reel_path, 422, 'Make the reel first.');
@@ -121,7 +121,8 @@ PROMPT;
         }
         $duration = $renderer->duration($disk->path("{$folder}/video.mp4"));
 
-        $accounts = InstagramAccount::whereIn('id', $data['accounts'])->where('active', true)->get();
+        $accounts = InstagramAccount::whereIn('id', $data['accounts'])->where('active', true)->get()
+            ->filter(fn (InstagramAccount $a) => \App\Services\Social\Platforms::supportsVideo($a->platform));
         foreach ($accounts as $account) {
             Post::create([
                 'instagram_account_id' => $account->id,

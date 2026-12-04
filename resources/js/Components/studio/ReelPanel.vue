@@ -2,6 +2,7 @@
 import PlatformIcon from '@/Components/PlatformIcon.vue';
 import Toggle from '@/Components/Toggle.vue';
 import { postJson } from '@/lib/http';
+import { platform as platformMeta } from '@/lib/platforms';
 import { router } from '@inertiajs/vue3';
 import { Clapperboard, Download, Mic, Send, Sparkles, UserRound } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
@@ -159,10 +160,10 @@ onBeforeUnmount(() => clearInterval(poll));
 
             <!-- Post it -->
             <div v-if="reel.url" class="space-y-2 border-t border-zinc-100 pt-4">
-                <p class="text-xs font-semibold text-zinc-700">Post it as a Reel / TikTok video</p>
-                <label v-for="a in accounts" :key="a.id" class="flex items-center gap-2.5 text-sm">
+                <p class="text-xs font-semibold text-zinc-700">Post it as a video</p>
+                <label v-for="a in accounts.filter((x) => platformMeta(x.platform).video)" :key="a.id" class="flex items-center gap-2.5 text-sm">
                     <input v-model="targets" type="checkbox" :value="a.id" class="h-4 w-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900" />
-                    <PlatformIcon :platform="a.platform" class="h-4 w-4" :class="a.platform === 'tiktok' ? 'text-zinc-900' : 'text-rose-600'" />
+                    <PlatformIcon :platform="a.platform" class="h-4 w-4" :class="platformMeta(a.platform).text" />
                     {{ a.username ? '@' + a.username : a.name }}
                 </label>
                 <button type="button" class="btn-primary w-full" :disabled="posting || !targets.length" @click="publish">

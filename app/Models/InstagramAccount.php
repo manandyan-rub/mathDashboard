@@ -8,8 +8,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * A social account posts are published to: Instagram or TikTok (`platform`).
- * The name is historical; for TikTok, `ig_user_id` holds the TikTok open_id.
+ * A social account posts are published to (`platform`): Instagram, TikTok,
+ * Facebook Page, Threads, Telegram channel, Bluesky or X. The name is
+ * historical; `ig_user_id` holds each network's account ID (TikTok open_id,
+ * Page ID, Threads user ID, Telegram chat ID, Bluesky DID, X user ID).
  */
 #[Fillable(['platform', 'name', 'ig_user_id', 'access_token', 'refresh_token', 'username', 'brand', 'token_expires_at', 'refresh_expires_at', 'settings', 'active'])]
 #[Hidden(['access_token', 'refresh_token'])]
@@ -18,6 +20,16 @@ class InstagramAccount extends Model
     public const INSTAGRAM = 'instagram';
 
     public const TIKTOK = 'tiktok';
+
+    public const FACEBOOK = 'facebook';
+
+    public const THREADS = 'threads';
+
+    public const TELEGRAM = 'telegram';
+
+    public const BLUESKY = 'bluesky';
+
+    public const X = 'x';
 
     protected $attributes = ['platform' => self::INSTAGRAM];
 
@@ -41,6 +53,11 @@ class InstagramAccount extends Model
     public function isTikTok(): bool
     {
         return $this->platform === self::TIKTOK;
+    }
+
+    public function platformLabel(): string
+    {
+        return \App\Services\Social\Platforms::label($this->platform);
     }
 
     public function setting(string $key, mixed $default = null): mixed

@@ -19,6 +19,7 @@ Built with **Laravel 13**, **Vue 3 + Inertia**, Tailwind CSS, headless **Chrome*
 7. [Making it reachable from the internet](#making-it-reachable-from-the-internet)
 8. [Connecting Instagram](#connecting-instagram)
 9. [Connecting TikTok](#connecting-tiktok)
+   - [Facebook, Threads, Telegram, Bluesky and X](#facebook-threads-telegram-bluesky-and-x)
 10. [Turning on AI](#turning-on-ai)
 11. [Your first automatic post, step by step](#your-first-automatic-post-step-by-step)
 12. [Layouts: designing the post images](#layouts-designing-the-post-images)
@@ -262,6 +263,23 @@ TikTok's rules that the app can't change:
 How posts map to TikTok: image posts become **photo posts** (the same slides, as a swipeable carousel when there are several; the first slide's title is the TikTok title, max 90 characters; the caption is the description). Video posts become **TikTok videos** (the caption is the TikTok caption, max 2,200 characters).
 
 ---
+
+### Facebook, Threads, Telegram, Bluesky and X
+
+*Accounts → Add an account* lists every network. Each account gets its own rules, like Instagram: one feed → one account. The same slides are posted everywhere, fitted to what each network allows:
+
+| Network | How you connect | Photo posts | Video posts | Text | Needs a public address |
+|---|---|---|---|---|---|
+| **Facebook Page** | Page ID + Page access token (`pages_manage_posts`) | All slides in one post | Page video | Full caption | Yes |
+| **Threads** | Long-lived token from your Meta app's Threads use case | Carousel, up to 20 | Yes | 500 characters, 1 hashtag | Yes |
+| **Telegram** | Bot token from @BotFather + channel @name or ID; the bot must be a channel admin | Album, up to 10 | Yes (up to 50 MB) | 1024 characters | No |
+| **Bluesky** | Handle + app password | First 4 slides | Not yet | 300 characters | No |
+| **X** | “X” button (OAuth 2.0); set `X_CLIENT_ID` / `X_CLIENT_SECRET` | First 4 slides | Yes | 280 characters | No |
+
+- **Shortening:** captions that are too long are cut at a word boundary with “…”, and hashtags that don't fit are dropped. The post then shows a yellow note that says what was changed.
+- **X costs money:** X bills your developer account for every post (pay-per-use credits), and a post with a link costs much more. Links are left out of X posts by default; turn that off on the account if you want them.
+- **Tokens:** Threads tokens last 60 days. The daily `instagram:refresh-tokens` job extends them, and so does *Extend token*. X renews its login when it posts. Telegram bot tokens and Bluesky app passwords don't expire.
+- **Deleting:** posts can be deleted from every network except TikTok (*Delete → Also delete it from …*).
 
 ## Turning on AI
 

@@ -23,7 +23,9 @@ class CustomPostController extends Controller
     public function create(): Response
     {
         return Inertia::render('Posts/Custom', [
-            'accounts' => InstagramAccount::where('active', true)->orderBy('platform')->orderBy('name')->get(['id', 'platform', 'name', 'username', 'settings']),
+            // Only networks that take videos (Bluesky can't yet).
+            'accounts' => InstagramAccount::where('active', true)->orderBy('platform')->orderBy('name')->get(['id', 'platform', 'name', 'username', 'settings'])
+                ->filter(fn (InstagramAccount $a) => \App\Services\Social\Platforms::supportsVideo($a->platform))->values(),
             'tools' => [
                 'yt_dlp' => $this->toolWorks([config('video.yt_dlp'), '--version']),
                 'ffmpeg' => $this->toolWorks([config('video.ffmpeg'), '-version']),
@@ -45,7 +47,8 @@ class CustomPostController extends Controller
             'rights.accepted' => 'Confirm you may post this video.',
         ]);
 
-        $accounts = InstagramAccount::whereIn('id', $data['accounts'])->where('active', true)->get();
+        $accounts = InstagramAccount::whereIn('id', $data['accounts'])->where('active', true)->get()
+            ->filter(fn (InstagramAccount $a) => \App\Services\Social\Platforms::supportsVideo($a->platform));
 
         $posts = DB::transaction(fn () => $accounts->map(fn (InstagramAccount $account) => Post::create([
             'instagram_account_id' => $account->id,
@@ -58,7 +61,11 @@ class CustomPostController extends Controller
 
         PrepareVideo::dispatch($posts->pluck('id')->all(), $request->boolean('auto_publish'));
 
-        $where = $accounts->map(fn ($a) => ($a->isTikTok() ? 'TikTok' : 'Instagram Reel').' ('.$a->name.')')->implode(', ');
+        $where = $accounts->map(fn ($a) => match ($a->platform) {
+            InstagramAccount::TIKTOK => 'TikTok',
+            InstagramAccount::INSTAGRAM => 'Instagram Reel',
+            default => $a->platformLabel(),
+        }.' ('.$a->name.')')->implode(', ');
 
         return to_route('posts.index', ['status' => 'queued'])->with('success', "Downloading the video for {$where}. ".($request->boolean('auto_publish') ? 'It will be posted when ready.' : 'It will wait for your approval when ready.'));
     }

@@ -1,4 +1,5 @@
 <script setup>
+import { platform as platformMeta, platformLabel } from '@/lib/platforms';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/PageHeader.vue';
 import Pagination from '@/Components/Pagination.vue';
@@ -156,7 +157,7 @@ function when(date) {
                                             </span>
                                             <span>
                                                 <span class="block text-sm font-semibold text-zinc-900">
-                                                    Create {{ rule.instagram_account?.platform === 'tiktok' ? 'TikTok video' : 'Reel' }}
+                                                    Create {{ platformMeta(rule.instagram_account?.platform).videoLabel }}
                                                 </span>
                                                 <span class="block text-xs text-zinc-500">Downloads the post's video and makes it vertical.</span>
                                             </span>

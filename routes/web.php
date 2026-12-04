@@ -44,6 +44,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::post('/accounts/tiktok/connect', [InstagramAccountController::class, 'connectTikTok'])->name('accounts.tiktok.connect');
     Route::get('/accounts/tiktok/callback', [InstagramAccountController::class, 'tiktokCallback'])->name('accounts.tiktok.callback');
+    Route::post('/accounts/x/connect', [InstagramAccountController::class, 'connectX'])->name('accounts.x.connect');
+    Route::get('/accounts/x/callback', [InstagramAccountController::class, 'xCallback'])->name('accounts.x.callback');
     Route::post('/accounts/{account}/verify', [InstagramAccountController::class, 'verify'])->name('accounts.verify');
     Route::post('/accounts/{account}/refresh-token', [InstagramAccountController::class, 'refreshToken'])->name('accounts.refresh-token');
     Route::resource('accounts', InstagramAccountController::class)->except('show');

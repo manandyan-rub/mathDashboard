@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Enums\PostStatus;
 use App\Models\Post;
 use App\Services\InstagramPublisher;
+use App\Services\Social\Platforms;
 use App\Services\TikTokPublisher;
 use App\Services\VideoStorage;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -75,8 +76,14 @@ class PublishPost implements ShouldQueue
         $post->update(['status' => PostStatus::Publishing]);
 
         try {
-            $urls = $post->isVideo() ? [] : $post->publicImageUrls();
+            $other = Platforms::publisher($account->platform);
+            $urls = $post->isVideo() || $other ? [] : $post->publicImageUrls();
+            if ($post->isVideo() && ! Platforms::supportsVideo($account->platform)) {
+                throw new \RuntimeException(Platforms::label($account->platform).' video posts are not supported yet.');
+            }
+
             $result = match (true) {
+                $other !== null => $other->publish($account, $post),
                 $post->isVideo() && $account->isTikTok() => $tiktok->publishVideo($account, $post->publicVideoUrl(), $post->caption, $post->video_meta['duration'] ?? null, $post->tiktok_options),
                 $post->isVideo() => $publisher->publishReel($account, $post->publicVideoUrl(), $post->caption),
                 $account->isTikTok() => $tiktok->publishPhotos(
@@ -112,7 +119,7 @@ class PublishPost implements ShouldQueue
         if (in_array($this->post->status, [PostStatus::Queued, PostStatus::Publishing], true)) {
             $this->post->update([
                 'status' => PostStatus::Failed,
-                'error' => 'The publish job stopped: '.($e?->getMessage() ?? 'unknown error').' Check Instagram before retrying, in case it was posted.',
+                'error' => 'The publish job stopped: '.($e?->getMessage() ?? 'unknown error').' Check '.($this->post->instagramAccount?->platformLabel() ?? 'the network').' before retrying, in case it was posted.',
             ]);
         }
     }

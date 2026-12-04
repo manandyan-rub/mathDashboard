@@ -50,4 +50,10 @@ return [
         'image_model' => env('GEMINI_IMAGE_MODEL', 'gemini-3.1-flash-image'),
     ],
 
+    // X (Twitter) API, OAuth 2.0. Create an app at console.x.com.
+    'x' => [
+        'client_id' => env('X_CLIENT_ID'),
+        'client_secret' => env('X_CLIENT_SECRET'),
+    ],
+
 ];
