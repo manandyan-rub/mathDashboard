@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['guid', 'url', 'title', 'summary', 'body', 'image_url', 'photos', 'video_url', 'published_at'])]
+#[Fillable(['story_id', 'guid', 'url', 'title', 'summary', 'body', 'image_url', 'photos', 'video_url', 'published_at', 'embedding'])]
 class FeedItem extends Model
 {
     protected function casts(): array
@@ -15,7 +15,16 @@ class FeedItem extends Model
         return [
             'published_at' => 'datetime',
             'photos' => 'array',
+            'embedding' => 'array',
         ];
+    }
+
+    /** Embeddings are large; keep them out of pages and JSON. */
+    protected $hidden = ['embedding'];
+
+    public function story(): BelongsTo
+    {
+        return $this->belongsTo(Story::class);
     }
 
     public function feed(): BelongsTo

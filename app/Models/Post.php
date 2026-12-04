@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Storage;
  * single-image post or 2–10 for a carousel: {layout_id, title, body, image_url}.
  * `images` holds the rendered JPEG of each slide, in the same order.
  */
-#[Fillable(['feed_item_id', 'rule_id', 'instagram_account_id', 'layout_id', 'media_type', 'title', 'source_url', 'video_path', 'video_meta', 'reel_status', 'reel_path', 'reel_settings', 'reel_error', 'tiktok_options', 'caption', 'slides', 'images', 'ai_designed', 'image_path', 'status', 'ig_media_id', 'permalink', 'error', 'published_at'])]
+#[Fillable(['feed_item_id', 'story_id', 'rule_id', 'instagram_account_id', 'layout_id', 'media_type', 'title', 'source_url', 'video_path', 'video_meta', 'reel_status', 'reel_path', 'reel_settings', 'reel_error', 'tiktok_options', 'caption', 'slides', 'images', 'ai_designed', 'ai_angle', 'image_path', 'status', 'ig_media_id', 'permalink', 'error', 'published_at'])]
 class Post extends Model
 {
     public const MAX_SLIDES = 10;
@@ -43,6 +43,11 @@ class Post extends Model
     public function feedItem(): BelongsTo
     {
         return $this->belongsTo(FeedItem::class);
+    }
+
+    public function story(): BelongsTo
+    {
+        return $this->belongsTo(Story::class);
     }
 
     public function rule(): BelongsTo

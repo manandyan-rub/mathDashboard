@@ -17,6 +17,7 @@ class FeedImporter
         private TelegramChannelReader $telegram,
         private ArticleScraper $scraper,
         private PostFactory $posts,
+        private StoryGrouper $stories,
     ) {}
 
     /**
@@ -54,13 +55,22 @@ class FeedImporter
 
         $created = 0;
         if (! $firstCheck && $items) {
+            // Items from every feed join stories, so a story can draw on
+            // feeds that have no rule of their own.
+            if (Rule::query()->active()->where('group_stories', true)->exists()) {
+                $this->stories->group($items);
+            }
+
             $rules = $feed->rules()->active()
                 ->whereHas('instagramAccount', fn ($q) => $q->where('active', true))
                 ->with('layout')
                 ->get();
 
             foreach ($items as $item) {
-                $created += $rules->filter(fn (Rule $rule) => $this->posts->fromRule($item, $rule))->count();
+                // "Group stories" rules post later, once the story has had
+                // time to collect other sources (StoryPoster) — except videos.
+                $now = $rules->reject(fn (Rule $rule) => $rule->group_stories && ! ($item->video_url && $rule->videos_as_reels));
+                $created += $now->filter(fn (Rule $rule) => $this->posts->fromRule($item, $rule))->count();
             }
         }
 

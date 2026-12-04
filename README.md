@@ -288,6 +288,24 @@ What the AI decides (as strict JSON, checked by the app before use):
 
 It writes in the feed's language (Armenian, English or Russian; anything else: the article's language) and is told to use only facts from the article. Unknown layouts, missing photos and over-long texts are corrected automatically. Always skim AI posts before publishing them.
 
+### Written for Instagram's originality rules
+
+Since April 2026 Instagram stops recommending accounts whose posts are mostly reposts — photos and carousels included — judged over a rolling 30 days. Followers still see them, but Explore and suggestions don't. So the AI is told to make each post the account's own work:
+
+- **Its own words and headline.** No sentence is copied from a source (quotes excepted). The AI also writes its own **headline**, which replaces `{title}` in the caption.
+- **An angle.** Every post has to add something beyond the source: a "why it matters" slide, numbers put in perspective, context, or a closing question. The AI states the angle in one sentence; it is saved on the post and shown when you hover the **AI** badge in the Post Queue.
+- **Few publisher photos.** Photos are optional per slide, and the **cover is text-only** by default (the layout's `{{no-image}}` version), because a publisher's photo on the cover is the easiest duplicate for Instagram to detect. Set `AI_COVER_PHOTO=true` to allow one.
+
+### Combining sources on the same story
+
+Rule option **"Combine sources on the same story"** (needs AI):
+
+1. Every new article, from **every** feed, is turned into an embedding (OpenAI `text-embedding-3-small`, works across Armenian, Russian and English) and joins the **story** of the most similar article from the last 18 hours — or starts a new story.
+2. The rule doesn't post right away. After **45 minutes** (time for other outlets to report the same event) the scheduler makes **one post per story**: the rule's own article is the main source, plus up to 4 articles from other feeds.
+3. The AI combines them: what the sources agree on, what only one of them reports ("according to …"), and where they differ.
+
+Each story is posted once per account, even if several rules see it. Feeds without rules still count as sources, so you can add feeds just for that. Videos (Telegram) still become Reels right away. Tune it with the `STORY_*` settings; raise `STORY_MATCH_THRESHOLD` if unrelated news gets grouped. An embedding costs a tiny fraction of a cent per article.
+
 ---
 
 ## Your first automatic post, step by step
@@ -434,6 +452,12 @@ All settings the app reads, beyond Laravel's standard ones (`.env.example` lists
 | `GEMINI_API_KEY` | | Enables voice-over reels: script, voice, talking presenter. |
 | `GEMINI_MODEL` / `GEMINI_TTS_MODEL` / `GEMINI_IMAGE_MODEL` | `gemini-flash-latest` / `gemini-3.8-flash-lite-tts` / `gemini-3.1-flash-image` | Gemini models for script, voice and presenter. |
 | `OPENAI_MODEL` | `gpt-4.1-mini` | Any chat model with structured outputs. |
+| `AI_COVER_PHOTO` | `false` | Allow a source photo on the AI post's cover slide. |
+| `OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small` | Embedding model for story grouping. |
+| `STORY_MATCH_THRESHOLD` | `0.6` | Similarity (0–1) at which two articles are the same story. |
+| `STORY_WINDOW_HOURS` | `18` | Only articles from the last N hours are compared. |
+| `STORY_HOLD_MINUTES` | `45` | How long a story waits for other sources before its post is made. |
+| `STORY_MAX_SOURCES` | `5` | Most articles combined into one post. |
 | `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Change only for an OpenAI-compatible proxy. |
 
 ---
@@ -442,7 +466,7 @@ All settings the app reads, beyond Laravel's standard ones (`.env.example` lists
 
 | Command | When | What it does |
 |---|---|---|
-| `php artisan feeds:fetch [feed-id]` | every 10 min (scheduler) | Reads active feeds, stores new items, creates posts through the rules. |
+| `php artisan feeds:fetch [feed-id]` | every 10 min (scheduler) | Reads active feeds, stores new items, groups them into stories, creates posts through the rules, and makes the posts of stories that have waited long enough. |
 | `php artisan instagram:refresh-tokens` | daily (scheduler) | Extends Instagram tokens that expire within 10 days (needs the Facebook app ID/secret). |
 | `php artisan db:seed --class=SportLayoutSeeder` | once | Imports/updates the 14 sport layouts. |
 
@@ -472,7 +496,10 @@ app/
     SlideRenderer        HTML layout → 1080×1350 JPEG with headless Chrome
     PostFactory          builds slides, renders them, queues publishing
     CaptionBuilder       caption templates and hashtags
-    AiPostDesigner       OpenAI: single or carousel, layouts, texts, caption
+    AiPostDesigner       OpenAI: single or carousel, layouts, texts, headline, caption, angle — from one or several sources
+    Embeddings           OpenAI embeddings + cosine similarity
+    StoryGrouper         new items → stories (same event, any feed, any language)
+    StoryPoster          one combined post per story for "group stories" rules
     InstagramPublisher   Graph API: photo, carousel, Reel, delete, tokens
     TikTokPublisher      OAuth, token refresh, creator info, photo posts, videos
     VideoDownloader      yt-dlp + ffmpeg

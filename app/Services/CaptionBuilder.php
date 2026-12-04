@@ -13,8 +13,9 @@ class CaptionBuilder
     /**
      * @param  string|null  $aiText  AI-written caption text; replaces {summary}
      * @param  list<string>  $aiTags  AI hashtags, added after the rule's own
+     * @param  string|null  $aiTitle  AI-written headline; replaces {title}
      */
-    public function build(FeedItem $item, ?Rule $rule, ?string $aiText = null, array $aiTags = []): string
+    public function build(FeedItem $item, ?Rule $rule, ?string $aiText = null, array $aiTags = [], ?string $aiTitle = null): string
     {
         $summary = $item->summary ?: ($item->body ? $this->text($item->body) : '');
         if (Str::lower($summary) === Str::lower($item->title)) {
@@ -25,7 +26,7 @@ class CaptionBuilder
         }
 
         $caption = strtr($rule?->caption_template ?: Rule::DEFAULT_CAPTION, [
-            '{title}' => $item->title,
+            '{title}' => filled($aiTitle) ? trim($aiTitle) : $item->title,
             '{summary}' => $aiText !== null ? trim($aiText) : Str::limit($summary, 600),
             '{url}' => $item->url,
             '{feed}' => $item->feed?->name ?? '',
