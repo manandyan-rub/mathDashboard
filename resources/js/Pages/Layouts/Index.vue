@@ -30,7 +30,7 @@ function importSport() {
 
     <AuthenticatedLayout>
         <template #header>
-            <PageHeader title="Layouts" subtitle="HTML slide templates, the same format as cmsfly-postable. Drawn at 468×585 and saved as 1080×1350.">
+            <PageHeader title="Layouts" subtitle="Slide designs for posts. Make them in the visual editor or write HTML (the cmsfly-postable format). Drawn at 468×585 and saved as 1080×1350.">
                 <button type="button" class="btn-secondary" :disabled="importing" @click="importSport">
                     {{ importing ? 'Importing…' : 'Import sport layouts' }}
                 </button>
@@ -62,7 +62,10 @@ function importSport() {
                         <div class="p-3">
                             <div class="flex items-center justify-between gap-2">
                                 <span class="truncate font-medium text-zinc-900">{{ layout.name }}</span>
-                                <span v-if="!layout.active" class="shrink-0 text-xs text-zinc-500">Off</span>
+                                <span class="flex shrink-0 items-center gap-1">
+                                    <span v-if="layout.is_visual" class="rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-bold text-violet-700" title="Made in the visual editor">Visual</span>
+                                    <span v-if="!layout.active" class="text-xs text-zinc-500">Off</span>
+                                </span>
                             </div>
                             <p class="mt-1 line-clamp-2 text-xs text-zinc-500">{{ layout.description }}</p>
                             <div class="mt-1 text-xs text-zinc-400">Used by {{ layout.rules_count }} rule{{ layout.rules_count === 1 ? '' : 's' }}</div>
