@@ -155,11 +155,11 @@ onBeforeUnmount(() => clearInterval(poll));
                         </template>
 
                         <div class="absolute left-3 top-3 flex flex-wrap gap-1.5">
-                            <span v-if="post.media_type === 'video'" class="inline-flex items-center gap-1 rounded-md bg-zinc-900/80 px-2 py-1 text-[11px] font-bold text-white">
+                            <span v-if="post.media_type === 'video'" class="inline-flex items-center gap-1 rounded-md bg-black/70 px-2 py-1 text-[11px] font-bold text-snow">
                                 <Clapperboard class="h-3 w-3" /> {{ post.instagram_account?.platform === 'tiktok' ? 'TikTok video' : 'Reel' }}
                                 <template v-if="post.video_meta?.duration"> · {{ duration(post.video_meta.duration) }}</template>
                             </span>
-                            <span v-else-if="post.image_urls?.length > 1" class="inline-flex items-center gap-1 rounded-md bg-zinc-900/80 px-2 py-1 text-[11px] font-bold text-white">
+                            <span v-else-if="post.image_urls?.length > 1" class="inline-flex items-center gap-1 rounded-md bg-black/70 px-2 py-1 text-[11px] font-bold text-snow">
                                 <Layers class="h-3 w-3" /> {{ slideIndex(post) + 1 }} / {{ post.image_urls.length }}
                             </span>
                             <span v-if="post.ai_designed" class="inline-flex items-center gap-1 rounded-md bg-violet-600/90 px-2 py-1 text-[11px] font-bold text-white">

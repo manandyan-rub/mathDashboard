@@ -52,13 +52,13 @@ watch(() => page.url, () => (sidebarOpen.value = false));
 <template>
     <div class="flex min-h-screen flex-col bg-canvas lg:flex-row">
         <!-- Mobile top bar -->
-        <div class="sticky top-0 z-30 flex items-center justify-between border-b border-zinc-200 bg-white px-4 py-3.5 lg:hidden">
+        <div class="sticky top-0 z-30 flex items-center justify-between border-b border-zinc-200 bg-canvas/85 px-4 py-3.5 backdrop-blur lg:hidden">
             <Link :href="route('dashboard')" class="flex items-center gap-2.5">
                 <AppLogo size="sm" />
                 <span class="font-display font-bold text-zinc-950">{{ $page.props.appName }}</span>
             </Link>
             <div class="flex items-center gap-2">
-                <Link :href="route('posts.index')" class="flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-bold text-white">
+                <Link :href="route('posts.index')" class="flex items-center gap-1 rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-bold text-zinc-950">
                     <Send class="h-3.5 w-3.5" /> Queue
                     <span v-if="sidebar.pending" class="rounded bg-white/25 px-1 tabular-nums">{{ sidebar.pending }}</span>
                 </Link>
@@ -70,12 +70,12 @@ watch(() => page.url, () => (sidebarOpen.value = false));
 
         <!-- Drawer backdrop (mobile) -->
         <Transition enter-active-class="transition-opacity duration-200" enter-from-class="opacity-0" leave-active-class="transition-opacity duration-200" leave-to-class="opacity-0">
-            <div v-if="sidebarOpen" class="fixed inset-0 z-40 bg-zinc-950/40 lg:hidden" @click="sidebarOpen = false" />
+            <div v-if="sidebarOpen" class="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden" @click="sidebarOpen = false" />
         </Transition>
 
         <!-- Sidebar -->
         <aside
-            class="fixed inset-y-0 left-0 z-50 flex w-72 flex-col justify-between border-r border-zinc-200 bg-white transition-transform duration-200 ease-in-out lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-64 lg:translate-x-0"
+            class="fixed inset-y-0 left-0 z-50 flex w-72 flex-col justify-between border-r border-zinc-200 bg-canvas/95 backdrop-blur transition-transform duration-200 ease-in-out lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-64 lg:translate-x-0"
             :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
         >
             <div class="overflow-y-auto p-5">
@@ -102,8 +102,8 @@ watch(() => page.url, () => (sidebarOpen.value = false));
                         v-for="item in nav"
                         :key="item.route"
                         :href="route(item.route)"
-                        class="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm transition-all"
-                        :class="route().current(item.match) ? 'bg-zinc-100 font-semibold text-zinc-950' : 'font-medium text-zinc-600 hover:bg-zinc-50 hover:text-zinc-950'"
+                        class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm transition-all"
+                        :class="route().current(item.match) ? 'bg-zinc-100 font-semibold text-zinc-950 ring-1 ring-inset ring-zinc-200 [&_svg]:text-brand-600' : 'font-medium text-zinc-500 hover:bg-zinc-50 hover:text-zinc-950'"
                         :aria-current="route().current(item.match) ? 'page' : undefined"
                     >
                         <span class="flex items-center gap-3">
@@ -139,10 +139,10 @@ watch(() => page.url, () => (sidebarOpen.value = false));
                 </div>
             </div>
 
-            <div class="border-t border-zinc-200 bg-zinc-50/70 p-4">
+            <div class="border-t border-zinc-200 p-4">
                 <div class="flex items-center justify-between gap-2">
                     <Link :href="route('profile.edit')" class="flex min-w-0 items-center gap-2.5">
-                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-xs font-bold text-white">{{ initials }}</span>
+                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-400 to-violet-500 text-xs font-bold text-zinc-950">{{ initials }}</span>
                         <span class="min-w-0">
                             <span class="block truncate text-xs font-bold text-zinc-900">{{ user.name }}</span>
                             <span class="block truncate text-[11px] text-zinc-500">{{ user.email }}</span>
