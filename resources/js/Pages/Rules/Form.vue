@@ -1,4 +1,5 @@
 <script setup>
+import { platform as platformMeta, platformLabel } from '@/lib/platforms';
 import { confirmDialog } from '@/lib/confirm';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Field from '@/Components/Field.vue';
@@ -87,7 +88,7 @@ async function destroy() {
                         <Field label="and post it to" id="instagram_account_id" :error="form.errors.instagram_account_id">
                             <select id="instagram_account_id" v-model="form.instagram_account_id" class="input">
                                 <option v-for="account in accounts" :key="account.id" :value="account.id">
-                                    {{ account.platform === 'tiktok' ? 'TikTok' : 'Instagram' }} · {{ account.name }}{{ account.username ? ` (@${account.username})` : '' }}
+                                    {{ platformLabel(account.platform) }} · {{ account.name }}{{ account.username ? ` (@${account.username})` : '' }}
                                 </option>
                             </select>
                         </Field>

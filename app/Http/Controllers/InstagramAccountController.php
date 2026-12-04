@@ -4,16 +4,20 @@ namespace App\Http\Controllers;
 
 use App\Models\InstagramAccount;
 use App\Services\InstagramPublisher;
+use App\Services\Social\Platforms;
+use App\Services\Social\ThreadsPublisher;
+use App\Services\Social\XPublisher;
 use App\Services\TikTokPublisher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Throwable;
 
-/** Instagram and TikTok accounts. */
+/** Accounts on every network: Instagram, TikTok, Facebook, Threads, Telegram, Bluesky, X. */
 class InstagramAccountController extends Controller
 {
     public function index(TikTokPublisher $tiktok): Response
@@ -24,24 +28,33 @@ class InstagramAccountController extends Controller
             'tiktokConfigured' => $tiktok->configured(),
             'tiktokRedirectUri' => $tiktok->redirectUri(),
             'tiktokImagePrefix' => rtrim(config('app.url'), '/').'/storage/posts/',
+            'xConfigured' => app(XPublisher::class)->configured(),
+            'xRedirectUri' => app(XPublisher::class)->redirectUri(),
         ]);
     }
 
-    public function create(): Response
+    public function create(Request $request): Response
     {
-        return Inertia::render('Accounts/Form', ['account' => null, 'privacyLabels' => TikTokPublisher::PRIVACY_LABELS]);
+        $platform = $request->query('platform', InstagramAccount::INSTAGRAM);
+        abort_unless(in_array($platform, Platforms::MANUAL, true), 404);
+
+        return Inertia::render('Accounts/Form', ['account' => null, 'platform' => $platform, 'privacyLabels' => TikTokPublisher::PRIVACY_LABELS]);
     }
 
     public function store(Request $request, InstagramPublisher $publisher): RedirectResponse
     {
-        $account = InstagramAccount::create([...$this->validated($request, true), 'platform' => InstagramAccount::INSTAGRAM]);
+        $request->mergeIfMissing(['platform' => InstagramAccount::INSTAGRAM]);
+        $platform = $request->validate(['platform' => ['required', Rule::in(Platforms::MANUAL)]])['platform'];
+        $data = $this->validated($request, $platform, null);
+
+        $account = InstagramAccount::create([...$data, 'platform' => $platform]);
 
         return $this->verifyAndRedirect($account, $publisher, app(TikTokPublisher::class), 'Account added.');
     }
 
     public function edit(InstagramAccount $account): Response
     {
-        return Inertia::render('Accounts/Form', ['account' => $account, 'privacyLabels' => TikTokPublisher::PRIVACY_LABELS]);
+        return Inertia::render('Accounts/Form', ['account' => $account, 'platform' => $account->platform, 'privacyLabels' => TikTokPublisher::PRIVACY_LABELS]);
     }
 
     public function update(Request $request, InstagramAccount $account, InstagramPublisher $publisher, TikTokPublisher $tiktok): RedirectResponse
@@ -69,9 +82,15 @@ class InstagramAccountController extends Controller
             return $this->verifyAndRedirect($account, $publisher, $tiktok, 'Account saved.');
         }
 
-        $data = $this->validated($request, false);
+        $data = $this->validated($request, $account->platform, $account);
         if (blank($data['access_token'] ?? null)) {
             unset($data['access_token']);
+        }
+
+        // A new Bluesky app password: drop the old session.
+        if ($account->platform === InstagramAccount::BLUESKY && isset($data['access_token'])) {
+            $data['refresh_token'] = null;
+            Cache::forget("bluesky-session:{$account->id}");
         }
 
         $account->update($data);
@@ -97,6 +116,12 @@ class InstagramAccountController extends Controller
             if ($account->isTikTok()) {
                 $account->update(['token_expires_at' => now()]); // force a refresh
                 $tiktok->ensureFreshToken($account);
+            } elseif ($account->platform === InstagramAccount::THREADS) {
+                $result = app(ThreadsPublisher::class)->refreshToken($account);
+                $account->update([
+                    'access_token' => $result['token'],
+                    'token_expires_at' => $result['expires_in'] ? now()->addSeconds($result['expires_in']) : null,
+                ]);
             } else {
                 $result = $publisher->exchangeForLongLivedToken($account->access_token);
                 $account->update([
@@ -185,31 +210,134 @@ class InstagramAccountController extends Controller
                     'username' => $info['creator_username'],
                     'settings' => [...($account->settings ?? []), 'privacy_options' => $info['privacy_level_options']],
                 ]);
-                $username = $info['creator_username'];
+                $who = '@'.$info['creator_username'];
+            } elseif ($other = Platforms::publisher($account->platform)) {
+                $profile = $other->verify($account);
+                $account->update(['username' => $profile['username'] ?? $account->username]);
+                $who = $profile['username'] ? '@'.$profile['username'] : ($profile['name'] ?? $account->name);
             } else {
                 $username = $publisher->verify($account)['username'];
                 $account->update(['username' => $username]);
+                $who = '@'.$username;
             }
 
-            return $redirect->with('success', trim($saved.' Connected to @'.$username.'.'));
+            return $redirect->with('success', trim($saved.' Connected to '.$who.'.'));
         } catch (Throwable $e) {
-            $platform = $account->isTikTok() ? 'TikTok' : 'Instagram';
-
-            return $redirect->with('error', trim("{$saved} {$platform} check failed: ".$e->getMessage()));
+            return $redirect->with('error', trim("{$saved} {$account->platformLabel()} check failed: ".$e->getMessage()));
         }
     }
 
-    private function validated(Request $request, bool $creating): array
+    /** Sends the browser to X's sign-in page (OAuth 2.0 with PKCE). */
+    public function connectX(Request $request, XPublisher $x): RedirectResponse|\Symfony\Component\HttpFoundation\Response
     {
-        return $request->validate([
+        if (! $x->configured()) {
+            return back()->with('error', 'Set X_CLIENT_ID (and X_CLIENT_SECRET) in .env first.');
+        }
+
+        $state = Str::random(40);
+        $verifier = Str::random(64);
+        $request->session()->put('x_oauth', ['state' => $state, 'verifier' => $verifier]);
+
+        return Inertia::location($x->authorizeUrl($state, $verifier));
+    }
+
+    /** X sends the browser back here after sign-in. */
+    public function xCallback(Request $request, XPublisher $x): RedirectResponse
+    {
+        $expected = $request->session()->pull('x_oauth');
+
+        if ($request->filled('error')) {
+            return to_route('accounts.index')->with('error', 'X sign-in was cancelled: '.($request->input('error_description') ?: $request->input('error')));
+        }
+        if (! $expected || ! hash_equals($expected['state'], (string) $request->input('state'))) {
+            return to_route('accounts.index')->with('error', 'X sign-in expired or did not match. Please try again.');
+        }
+
+        try {
+            $tokens = $x->exchangeCode((string) $request->input('code'), $expected['verifier']);
+            $me = $x->me($tokens['access_token']);
+
+            $account = InstagramAccount::query()->firstOrNew(['platform' => InstagramAccount::X, 'ig_user_id' => (string) $me['id']]);
+            $account->fill([
+                ...$x->tokenAttributes($tokens),
+                'name' => $account->name ?: ($me['name'] ?? $me['username']),
+                'username' => $me['username'],
+                'active' => true,
+                'settings' => ['strip_links' => true, ...($account->settings ?? [])],
+            ])->save();
+        } catch (Throwable $e) {
+            return to_route('accounts.index')->with('error', $e->getMessage());
+        }
+
+        return to_route('accounts.edit', $account)->with('success', 'X connected as @'.$account->username.'.');
+    }
+
+    private function validated(Request $request, string $platform, ?InstagramAccount $account): array
+    {
+        $creating = $account === null;
+        $common = [
             'name' => ['required', 'string', 'max:255'],
-            'ig_user_id' => ['required', 'regex:/^\d+$/', 'max:64'],
-            'access_token' => [$creating ? 'required' : 'nullable', 'string', 'max:2048'],
             'brand' => ['nullable', 'string', 'max:40'],
-            'token_expires_at' => ['nullable', 'date'],
             'active' => ['boolean'],
-        ], [
-            'ig_user_id.regex' => 'The Instagram account ID is a number, e.g. 17841400000000000.',
-        ]);
+        ];
+        $token = [$creating ? 'required' : 'nullable', 'string', 'max:2048'];
+
+        $data = match ($platform) {
+            InstagramAccount::FACEBOOK => $request->validate([...$common,
+                'ig_user_id' => ['required', 'regex:/^\d+$/', 'max:64'],
+                'access_token' => $token,
+            ], ['ig_user_id.regex' => 'The Page ID is a number, e.g. 104000000000000.']),
+
+            InstagramAccount::THREADS => $request->validate([...$common,
+                'access_token' => $token,
+                'token_expires_at' => ['nullable', 'date'],
+            ]) + ($creating ? ['ig_user_id' => 'me'] : []),
+
+            InstagramAccount::TELEGRAM => (function () use ($request, $common, $token) {
+                $data = $request->validate([...$common,
+                    'ig_user_id' => ['required', 'regex:/^(@[A-Za-z][A-Za-z0-9_]{3,}|-?\d+)$/', 'max:64'],
+                    'access_token' => [...$token, 'nullable', 'regex:/^\d+:[A-Za-z0-9_-]{30,}$/'],
+                    'silent' => ['boolean'],
+                ], [
+                    'ig_user_id.regex' => 'Use the channel\'s @name or its numeric ID (like -1001234567890).',
+                    'access_token.regex' => 'A bot token looks like 123456789:AA… — copy it from @BotFather.',
+                ]);
+                unset($data['silent']);
+
+                return $data;
+            })(),
+
+            InstagramAccount::BLUESKY => (function () use ($request, $common, $token) {
+                $data = $request->validate([...$common,
+                    'username' => ['required', 'string', 'max:253', 'regex:/^@?[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/'],
+                    'access_token' => $token,
+                    'pds' => ['nullable', 'url:https', 'max:255'],
+                    'lang' => ['nullable', 'regex:/^[a-z]{2,3}$/'],
+                ], ['username.regex' => 'Use the full handle, like yourname.bsky.social.']);
+                $data['username'] = ltrim($data['username'], '@');
+                unset($data['pds'], $data['lang']);
+
+                return $data + ['ig_user_id' => $data['username']];
+            })(),
+
+            InstagramAccount::X => $request->validate([...$common, 'strip_links' => ['boolean']]),
+
+            default => $request->validate([...$common,
+                'ig_user_id' => ['required', 'regex:/^\d+$/', 'max:64'],
+                'access_token' => $token,
+                'token_expires_at' => ['nullable', 'date'],
+            ], ['ig_user_id.regex' => 'The Instagram account ID is a number, e.g. 17841400000000000.']),
+        };
+
+        // Network-specific options live in settings.
+        $settings = match ($platform) {
+            InstagramAccount::TELEGRAM => ['silent' => $request->boolean('silent')],
+            InstagramAccount::BLUESKY => ['pds' => $request->input('pds') ?: null, 'lang' => $request->input('lang') ?: null],
+            InstagramAccount::X => ['strip_links' => $request->boolean('strip_links')],
+            default => null,
+        };
+        unset($data['strip_links']);
+
+        return $settings === null ? $data : $data + ['settings' => [...($account?->settings ?? []), ...$settings]];
     }
 }

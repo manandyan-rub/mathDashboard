@@ -118,6 +118,12 @@ class Post extends Model
         return array_values(array_map(fn (string $path) => $this->displayUrl($path), $paths));
     }
 
+    /** Storage paths of the slide images, in order. */
+    public function imagePaths(): array
+    {
+        return array_values($this->images ?: array_filter([$this->image_path]));
+    }
+
     /** The URLs Instagram downloads the images from — must be reachable from the internet. */
     public function publicImageUrls(): array
     {

@@ -1,4 +1,5 @@
 <script setup>
+import { platform as platformMeta, platformLabel } from '@/lib/platforms';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Field from '@/Components/Field.vue';
 import PageHeader from '@/Components/PageHeader.vue';
@@ -73,20 +74,20 @@ const steps = [
                             :key="account.id"
                             type="button"
                             class="flex items-center gap-3 rounded-xl border p-3 text-left transition-all"
-                            :class="form.accounts.includes(account.id) ? (account.platform === 'tiktok' ? 'border-zinc-900 bg-zinc-100' : 'border-rose-500 bg-rose-50/60') : 'border-zinc-200 bg-zinc-50 hover:border-zinc-400'"
+                            :class="form.accounts.includes(account.id) ? platformMeta(account.platform).selected : 'border-zinc-200 bg-zinc-50 hover:border-zinc-400'"
                             :aria-pressed="form.accounts.includes(account.id)"
                             @click="toggle(account.id)"
                         >
                             <span
                                 class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border bg-white"
-                                :class="account.platform === 'tiktok' ? 'border-zinc-200 text-zinc-900' : 'border-rose-200/70 text-rose-600'"
+                                :class="platformMeta(account.platform).tone"
                             >
                                 <PlatformIcon :platform="account.platform" class="h-4 w-4" />
                             </span>
                             <span class="min-w-0 flex-1">
                                 <span class="block truncate text-sm font-bold text-zinc-900">{{ account.username ? '@' + account.username : account.name }}</span>
                                 <span class="block text-xs text-zinc-500">
-                                    {{ account.platform === 'tiktok' ? `TikTok video · visible to ${privacy[account.settings?.privacy_level] ?? 'only you'}` : 'Instagram Reel' }}
+                                    {{ account.platform === 'tiktok' ? `TikTok video · visible to ${privacy[account.settings?.privacy_level] ?? 'only you'}` : platformMeta(account.platform).videoLabel }}
                                 </span>
                             </span>
                             <CheckCircle2 v-if="form.accounts.includes(account.id)" class="h-4 w-4 shrink-0 text-zinc-900" />

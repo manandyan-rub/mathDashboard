@@ -1,4 +1,5 @@
 <script setup>
+import { platform as platformMeta, platformLabel } from '@/lib/platforms';
 import AppLogo from '@/Components/AppLogo.vue';
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import FlashMessages from '@/Components/FlashMessages.vue';
@@ -127,8 +128,8 @@ watch(() => page.url, () => (sidebarOpen.value = false));
                             class="flex items-center justify-between py-1 text-zinc-700 hover:text-zinc-950"
                         >
                             <span class="flex min-w-0 items-center gap-2">
-                                <PlatformIcon :platform="account.platform" class="h-3.5 w-3.5 shrink-0" :class="account.platform === 'tiktok' ? 'text-zinc-900' : 'text-rose-600'" />
-                                <span class="truncate font-medium">{{ account.username ? '@' + account.username : account.name }}</span>
+                                <PlatformIcon :platform="account.platform" class="h-3.5 w-3.5 shrink-0" :class="platformMeta(account.platform).text" />
+                                <span class="truncate font-medium">{{ account.username && !['telegram', 'facebook'].includes(account.platform) ? '@' + account.username : account.name }}</span>
                             </span>
                             <span class="h-2 w-2 shrink-0 rounded-full" :class="account.active ? 'bg-emerald-500' : 'bg-zinc-300'" :title="account.active ? 'Active' : 'Off'" />
                         </Link>

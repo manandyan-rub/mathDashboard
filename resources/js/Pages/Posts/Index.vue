@@ -1,4 +1,5 @@
 <script setup>
+import { platform as platformMeta, platformLabel } from '@/lib/platforms';
 import { confirmDialog } from '@/lib/confirm';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import LayoutPicker from '@/Components/LayoutPicker.vue';
@@ -69,11 +70,17 @@ function publish(post) {
 
 async function destroy(post) {
     const published = post.status === 'published';
+    const network = platformLabel(post.instagram_account?.platform);
+    const canDelete = platformMeta(post.instagram_account?.platform).delete;
     const ok = await confirmDialog({
         title: published ? 'Delete this published post?' : 'Delete this post?',
-        message: published ? (post.instagram_account?.platform === 'tiktok' ? 'It is removed from this app only: TikTok does not let apps delete posts, so delete it in the TikTok app.' : 'It is removed from this app. Tick the box to remove it from Instagram as well.') : 'The post and its images are removed from this app.',
+        message: published
+            ? canDelete
+                ? `It is removed from this app. Tick the box to remove it from ${network} as well.`
+                : `It is removed from this app only: ${network} does not let apps delete posts, so delete it in the ${network} app.`
+            : 'The post and its images are removed from this app.',
         confirmLabel: 'Delete post',
-        option: published && post.ig_media_id && post.instagram_account?.platform !== 'tiktok' ? { label: 'Also delete it from Instagram', hint: `From ${post.instagram_account?.name ?? 'the account'}. This can't be undone.` } : null,
+        option: published && post.ig_media_id && canDelete ? { label: `Also delete it from ${network}`, hint: `From ${post.instagram_account?.name ?? 'the account'}. This can't be undone.` } : null,
     });
     if (!ok) return;
     busy.value = post.id;
@@ -124,7 +131,7 @@ onBeforeUnmount(() => clearInterval(poll));
 
             <div v-else class="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
                 <article v-for="post in posts.data" :key="post.id" class="card flex flex-col overflow-hidden">
-                    <!-- Slide viewer: the image exactly as it goes to Instagram -->
+                    <!-- Slide viewer: the image exactly as it is posted -->
                     <div class="group relative aspect-[4/5] bg-zinc-100">
                         <template v-if="post.media_type === 'video'">
                             <video
@@ -156,7 +163,7 @@ onBeforeUnmount(() => clearInterval(poll));
 
                         <div class="absolute left-3 top-3 flex flex-wrap gap-1.5">
                             <span v-if="post.media_type === 'video'" class="inline-flex items-center gap-1 rounded-md bg-zinc-900/80 px-2 py-1 text-[11px] font-bold text-white">
-                                <Clapperboard class="h-3 w-3" /> {{ post.instagram_account?.platform === 'tiktok' ? 'TikTok video' : 'Reel' }}
+                                <Clapperboard class="h-3 w-3" /> {{ platformMeta(post.instagram_account?.platform).videoLabel }}
                                 <template v-if="post.video_meta?.duration"> · {{ duration(post.video_meta.duration) }}</template>
                             </span>
                             <span v-else-if="post.image_urls?.length > 1" class="inline-flex items-center gap-1 rounded-md bg-zinc-900/80 px-2 py-1 text-[11px] font-bold text-white">
@@ -210,7 +217,7 @@ onBeforeUnmount(() => clearInterval(poll));
                     <div class="flex flex-1 flex-col gap-3 p-4">
                         <div class="flex items-center justify-between gap-2">
                             <span class="flex min-w-0 items-center gap-1.5 text-xs text-zinc-500">
-                                <PlatformIcon :platform="post.instagram_account?.platform" class="h-3.5 w-3.5 shrink-0" :class="post.instagram_account?.platform === 'tiktok' ? 'text-zinc-900' : 'text-rose-600'" />
+                                <PlatformIcon :platform="post.instagram_account?.platform" class="h-3.5 w-3.5 shrink-0" :class="platformMeta(post.instagram_account?.platform).text" />
                                 <span class="truncate">{{ post.feed_item?.feed?.name ?? 'Custom post' }} → {{ post.instagram_account?.name }}</span>
                             </span>
                             <StatusBadge :status="post.status" />
@@ -233,7 +240,7 @@ onBeforeUnmount(() => clearInterval(poll));
 
                         <a :href="post.feed_item?.url ?? post.source_url" target="_blank" rel="noopener" class="text-sm font-semibold text-zinc-900 hover:underline">{{ post.display_title }}</a>
 
-                        <p v-if="post.error" class="rounded-xl bg-rose-50 p-2.5 text-xs text-rose-700">{{ post.error }}</p>
+                        <p v-if="post.error" class="rounded-xl p-2.5 text-xs" :class="post.status === 'published' ? 'bg-amber-50 text-amber-800' : 'bg-rose-50 text-rose-700'">{{ post.error }}</p>
 
                         <p class="line-clamp-5 whitespace-pre-line text-sm text-zinc-600">{{ post.caption }}</p>
 
@@ -263,7 +270,7 @@ onBeforeUnmount(() => clearInterval(poll));
                                 <Download class="h-3.5 w-3.5" /> Download
                             </a>
                             <a v-if="post.permalink" :href="post.permalink" target="_blank" rel="noopener" class="btn-secondary">
-                                <ExternalLink class="h-3.5 w-3.5" /> View on {{ post.instagram_account?.platform === 'tiktok' ? 'TikTok' : 'Instagram' }}
+                                <ExternalLink class="h-3.5 w-3.5" /> View on {{ platformLabel(post.instagram_account?.platform) }}
                             </a>
                             <button
                                 v-if="!['preparing', 'queued', 'publishing'].includes(post.status)"

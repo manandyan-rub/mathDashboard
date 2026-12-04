@@ -1,4 +1,5 @@
 <script setup>
+import { platform as platformMeta, platformLabel } from '@/lib/platforms';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/PageHeader.vue';
 import PlatformIcon from '@/Components/PlatformIcon.vue';
@@ -54,6 +55,8 @@ function ago(date) {
 
 // TikTok access tokens renew themselves daily; what matters is the refresh token.
 function tokenDays(account) {
+    // X renews its 2-hour token by itself when posting.
+    if (account.platform === 'x') return null;
     const expires = account.platform === 'tiktok' ? account.refresh_expires_at : account.token_expires_at;
     if (!expires) return null;
     return Math.round((new Date(expires) - Date.now()) / 86400000);
@@ -172,7 +175,7 @@ function tokenDays(account) {
                             <span class="flex min-w-0 items-center gap-3">
                                 <span
                                     class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border"
-                                    :class="account.platform === 'tiktok' ? 'border-zinc-200 bg-zinc-100 text-zinc-900' : 'border-rose-200/70 bg-rose-50 text-rose-600'"
+                                    :class="platformMeta(account.platform).tone"
                                 >
                                     <PlatformIcon :platform="account.platform" class="h-4 w-4" />
                                 </span>
