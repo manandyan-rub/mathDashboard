@@ -473,7 +473,7 @@ const toolOff = 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400';
                             >
                                 <ScaledSlide class="pointer-events-none"><div class="h-full w-full" v-html="rendered[i]" /></ScaledSlide>
                             </button>
-                            <span class="absolute left-1 top-1 rounded bg-black/60 px-1 text-[10px] font-bold text-white">{{ i + 1 }}</span>
+                            <span class="absolute left-1 top-1 rounded bg-black/60 px-1 text-[10px] font-bold text-snow">{{ i + 1 }}</span>
                             <div v-if="editable && i === current" class="absolute -right-1 -top-1 flex gap-0.5">
                                 <button type="button" class="rounded-full bg-white p-1 text-zinc-700 shadow ring-1 ring-zinc-200 hover:text-zinc-900" title="Duplicate slide" :disabled="slides.length >= MAX_SLIDES" @click="duplicate(i)"><Copy class="h-3 w-3" /></button>
                                 <button v-if="slides.length > 1" type="button" class="rounded-full bg-white p-1 text-rose-600 shadow ring-1 ring-zinc-200 hover:bg-rose-50" title="Delete slide" @click="remove(i)"><Trash2 class="h-3 w-3" /></button>

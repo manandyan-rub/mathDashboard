@@ -163,20 +163,20 @@ const steps = [
                                     </div>
                                 </div>
 
-                                <div class="flex flex-col justify-between rounded-xl bg-zinc-900 p-5 text-white">
+                                <div class="flex flex-col justify-between rounded-xl border border-brand-500/40 bg-gradient-to-b from-brand-500/15 to-brand-500/5 p-5 text-zinc-950 shadow-glow">
                                     <div>
                                         <div class="mb-3.5 flex items-center justify-between">
-                                            <span class="flex items-center gap-1.5 rounded-md bg-zinc-800 px-2.5 py-1 text-xs font-semibold text-brand-400">
+                                            <span class="flex items-center gap-1.5 rounded-md bg-brand-500/15 px-2.5 py-1 text-xs font-semibold text-brand-700">
                                                 <SlidersHorizontal class="h-3.5 w-3.5" /> Rule
                                             </span>
                                             <span class="text-xs font-semibold text-emerald-400">Active</span>
                                         </div>
-                                        <p class="mb-1.5 text-sm font-bold text-white">Sport feed → @yourbrand</p>
-                                        <p class="text-xs leading-relaxed text-zinc-400">Every new article becomes a branded post that waits for one click to publish.</p>
+                                        <p class="mb-1.5 text-sm font-bold text-zinc-950">Sport feed → @yourbrand</p>
+                                        <p class="text-xs leading-relaxed text-zinc-600">Every new article becomes a branded post that waits for one click to publish.</p>
                                     </div>
                                     <Link
                                         :href="$page.props.auth.user ? route('dashboard') : route('login')"
-                                        class="mt-5 w-full rounded-lg bg-brand-600 py-2.5 text-center text-xs font-bold text-white transition-colors hover:bg-brand-500"
+                                        class="mt-5 w-full rounded-lg bg-brand-500 py-2.5 text-center text-xs font-bold text-zinc-950 transition hover:brightness-110"
                                     >
                                         Open the dashboard
                                     </Link>
@@ -222,16 +222,16 @@ const steps = [
                             v-for="(step, i) in steps"
                             :key="step.title"
                             class="relative flex flex-col rounded-2xl p-8"
-                            :class="i === 1 ? 'border-2 border-zinc-950 bg-zinc-950 text-white shadow-xl' : 'border border-zinc-200 bg-white'"
+                            :class="i === 1 ? 'border border-brand-500/50 bg-gradient-to-b from-brand-500/15 to-transparent text-zinc-950 shadow-glow' : 'border border-zinc-200 bg-white'"
                         >
                             <span
                                 class="mb-6 flex h-9 w-9 items-center justify-center rounded-lg text-sm font-extrabold"
-                                :class="i === 1 ? 'bg-brand-600 text-white' : 'bg-zinc-100 text-zinc-900'"
+                                :class="i === 1 ? 'bg-brand-500 text-zinc-950' : 'bg-zinc-100 text-zinc-900'"
                             >
                                 {{ i + 1 }}
                             </span>
-                            <h3 class="text-lg font-bold" :class="i === 1 ? 'text-white' : 'text-zinc-950'">{{ step.title }}</h3>
-                            <p class="mt-2 text-sm leading-relaxed" :class="i === 1 ? 'text-zinc-300' : 'text-zinc-600'">{{ step.text }}</p>
+                            <h3 class="text-lg font-bold text-zinc-950">{{ step.title }}</h3>
+                            <p class="mt-2 text-sm leading-relaxed" :class="i === 1 ? 'text-zinc-700' : 'text-zinc-600'">{{ step.text }}</p>
                         </li>
                     </ol>
 

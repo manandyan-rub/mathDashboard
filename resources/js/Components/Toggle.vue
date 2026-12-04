@@ -12,7 +12,7 @@ defineProps({ label: { type: String, required: true }, hint: { type: String, def
         <span class="relative mt-0.5 inline-flex shrink-0 items-center">
             <input v-model="model" type="checkbox" class="peer sr-only" role="switch" />
             <span
-                class="h-5 w-10 rounded-full bg-zinc-200 transition-colors after:absolute after:left-[2px] after:top-[2px] after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-all peer-checked:bg-zinc-900 peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-zinc-900 peer-focus-visible:ring-offset-2"
+                class="h-5 w-10 rounded-full bg-zinc-300 transition-colors after:absolute after:left-[2px] after:top-[2px] after:h-4 after:w-4 after:rounded-full after:bg-zinc-600 after:transition-all peer-checked:bg-brand-500 peer-checked:after:translate-x-5 peer-checked:after:bg-zinc-950 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500 peer-focus-visible:ring-offset-2"
             />
         </span>
     </label>

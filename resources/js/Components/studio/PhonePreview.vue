@@ -57,7 +57,7 @@ const short = computed(() => (captionBody.value.length > 125 && !expanded.value 
                     <ScaledSlide><div class="h-full w-full" v-html="html" /></ScaledSlide>
                 </div>
             </div>
-            <span v-if="slides.length > 1" class="absolute right-2.5 top-2.5 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white">
+            <span v-if="slides.length > 1" class="absolute right-2.5 top-2.5 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-snow">
                 {{ index + 1 }}/{{ slides.length }}
             </span>
         </div>
@@ -93,7 +93,7 @@ const short = computed(() => (captionBody.value.length > 125 && !expanded.value 
     </div>
 
     <!-- TikTok photo post -->
-    <div v-else class="relative mx-auto aspect-[9/16] w-full max-w-[300px] overflow-hidden rounded-[28px] border-[6px] border-zinc-900 bg-black text-white shadow-xl">
+    <div v-else class="relative mx-auto aspect-[9/16] w-full max-w-[300px] overflow-hidden rounded-[28px] border-[6px] border-zinc-900 bg-black text-snow shadow-xl">
         <div class="absolute inset-x-0 top-[14%]">
             <div ref="track" class="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" @scroll.passive="onScroll">
                 <div v-for="(html, i) in slides" :key="i" class="w-full shrink-0 snap-center">
@@ -101,20 +101,20 @@ const short = computed(() => (captionBody.value.length > 125 && !expanded.value 
                 </div>
             </div>
             <div v-if="slides.length > 1" class="mt-2 flex justify-center gap-1">
-                <button v-for="(_, i) in slides" :key="i" type="button" class="h-1 rounded-full transition-all" :class="i === index ? 'w-4 bg-white' : 'w-1 bg-white/40'" :aria-label="`Slide ${i + 1}`" @click="go(i)" />
+                <button v-for="(_, i) in slides" :key="i" type="button" class="h-1 rounded-full transition-all" :class="i === index ? 'w-4 bg-snow' : 'w-1 bg-snow/40'" :aria-label="`Slide ${i + 1}`" @click="go(i)" />
             </div>
         </div>
         <div class="absolute right-2 top-[42%] flex flex-col items-center gap-4 text-[10px] font-semibold">
-            <span class="flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-zinc-700 text-xs font-bold uppercase">{{ username.charAt(0) }}</span>
-            <span class="flex flex-col items-center gap-0.5"><Heart class="h-6 w-6 fill-white" />12K</span>
+            <span class="flex h-9 w-9 items-center justify-center rounded-full border-2 border-snow bg-zinc-700 text-xs font-bold uppercase">{{ username.charAt(0) }}</span>
+            <span class="flex flex-col items-center gap-0.5"><Heart class="h-6 w-6 fill-snow" />12K</span>
             <span class="flex flex-col items-center gap-0.5"><MessageCircle class="h-6 w-6" />321</span>
             <span class="flex flex-col items-center gap-0.5"><Bookmark class="h-6 w-6" />88</span>
             <span class="flex flex-col items-center gap-0.5"><Share2 class="h-6 w-6" />45</span>
         </div>
         <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent px-3 pb-4 pt-10">
             <p class="text-[13px] font-semibold">@{{ username }}</p>
-            <p v-if="captionBody" class="mt-1 line-clamp-3 whitespace-pre-wrap break-words text-[12px] leading-4 text-white/90">{{ captionBody }}</p>
-            <p class="mt-2 flex items-center gap-1.5 text-[11px] text-white/80"><Music2 class="h-3.5 w-3.5" /> Recommended sound</p>
+            <p v-if="captionBody" class="mt-1 line-clamp-3 whitespace-pre-wrap break-words text-[12px] leading-4 text-snow/90">{{ captionBody }}</p>
+            <p class="mt-2 flex items-center gap-1.5 text-[11px] text-snow/80"><Music2 class="h-3.5 w-3.5" /> Recommended sound</p>
         </div>
     </div>
 </template>
